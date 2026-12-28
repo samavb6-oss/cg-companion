@@ -1,0 +1,33 @@
+name: Build browser extensions
+
+on:
+  push:
+    branches: [main, chatgpt-browser]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run typecheck
+      - name: Build Chromium extension
+        run: npm run build
+      - name: Build Firefox extension
+        run: npm run build:firefox
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cg-companion-builds
+          path: .output/**
+          if-no-files-found: error
