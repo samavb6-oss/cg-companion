@@ -6,7 +6,7 @@ export default defineConfig({
     description:
       "A free browser companion with webpage understanding, visual capture and permission-controlled assistance.",
     version: "0.1.0",
-    permissions: ["activeTab", "scripting", "tabs"],
+    permissions: ["activeTab", "scripting"],
     action: {
       default_title: "Open CG Companion",
     },
