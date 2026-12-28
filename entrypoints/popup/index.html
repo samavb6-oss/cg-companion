@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CG Companion</title>
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <div class="brand-mark">CG</div>
+        <div>
+          <h1>CG Companion</h1>
+          <p>Your assistant, alongside you.</p>
+        </div>
+      </header>
+
+      <section class="intro">
+        <span class="eyebrow">CURRENT PAGE</span>
+        <h2 id="page-title">Ready when you are</h2>
+        <p id="page-url" class="muted">Open a normal webpage to get started.</p>
+      </section>
+
+      <section class="actions">
+        <button id="attach" class="primary">Add CG to this page</button>
+        <button id="read" class="secondary">Read page context</button>
+        <button id="capture" class="secondary">Capture visible tab</button>
+      </section>
+
+      <section id="result" class="result" aria-live="polite">
+        <div class="result-heading">Page context</div>
+        <p id="status" class="muted">Page access starts only when you choose an action.</p>
+        <pre id="context" hidden></pre>
+        <img id="preview" alt="Visible tab capture preview" hidden />
+      </section>
+
+      <footer>
+        <span>Free · Local-first · User initiated</span>
+        <span id="browser-target">CG Companion</span>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
