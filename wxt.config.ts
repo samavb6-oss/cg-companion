@@ -1,7 +1,7 @@
 import { defineConfig } from "wxt";
 
 export default defineConfig({
-  manifest: {
+  manifest: ({ browser }) => ({
     name: "CG Companion",
     description:
       "A free browser companion with webpage understanding, visual capture and permission-controlled assistance.",
@@ -10,7 +10,7 @@ export default defineConfig({
     action: {
       default_title: "Open CG Companion",
     },
-    ...(import.meta.env.BROWSER === "firefox"
+    ...(browser === "firefox"
       ? {
           browser_specific_settings: {
             gecko: {
@@ -20,5 +20,5 @@ export default defineConfig({
           },
         }
       : {}),
-  },
+  }),
 });
