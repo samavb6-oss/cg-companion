@@ -1,6 +1,7 @@
 name: Build browser extensions
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, chatgpt-browser]
   pull_request:
