@@ -4,6 +4,7 @@ import { browser } from "wxt/browser";
 const attachButton = document.querySelector<HTMLButtonElement>("#attach")!;
 const readButton = document.querySelector<HTMLButtonElement>("#read")!;
 const captureButton = document.querySelector<HTMLButtonElement>("#capture")!;
+const copyButton = document.querySelector<HTMLButtonElement>("#copy")!;
 const titleNode = document.querySelector<HTMLElement>("#page-title")!;
 const urlNode = document.querySelector<HTMLElement>("#page-url")!;
 const statusNode = document.querySelector<HTMLElement>("#status")!;
@@ -39,6 +40,7 @@ async function readPage() {
   const formatted = "TITLE: " + page.title + "\nURL: " + page.url + "\n\n" + page.text;
   contextNode.textContent = formatted;
   contextNode.hidden = false;
+  copyButton.disabled = false;
   previewNode.hidden = true;
   setStatus("Page text collected after your request. Nothing was sent to a server.");
   return formatted;
@@ -65,7 +67,29 @@ attachButton.addEventListener("click", async () => {
         });
         const header = document.createElement("div");
         header.textContent = "CG Companion";
-        Object.assign(header.style, { fontWeight: "700", fontSize: "16px", marginBottom: "8px" });
+        Object.assign(header.style, { fontWeight: "700", fontSize: "16px", marginBottom: "8px", cursor: "grab", userSelect: "none" });
+        header.title = "Drag to move CG Companion";
+        header.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0) return;
+          const rect = root.getBoundingClientRect();
+          const offsetX = event.clientX - rect.left;
+          const offsetY = event.clientY - rect.top;
+          header.setPointerCapture(event.pointerId);
+          const move = (moveEvent: PointerEvent) => {
+            root.style.left = Math.max(0, moveEvent.clientX - offsetX) + "px";
+            root.style.top = Math.max(0, moveEvent.clientY - offsetY) + "px";
+            root.style.right = "auto";
+            root.style.bottom = "auto";
+          };
+          const stop = () => {
+            header.removeEventListener("pointermove", move);
+            header.removeEventListener("pointerup", stop);
+            header.removeEventListener("pointercancel", stop);
+          };
+          header.addEventListener("pointermove", move);
+          header.addEventListener("pointerup", stop);
+          header.addEventListener("pointercancel", stop);
+        });
         const message = document.createElement("p");
         message.textContent = "I'm alongside you. Open the extension to read this page or capture what you see.";
         Object.assign(message.style, { margin: "0 0 10px", color: "#cbd5e1" });
@@ -80,6 +104,16 @@ attachButton.addEventListener("click", async () => {
     setStatus("CG has been added to this page. Click the floating panel's Close button to remove it.");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not attach CG to this page.");
+  }
+});
+
+copyButton.addEventListener("click", async () => {
+  try {
+    if (!contextNode.textContent) throw new Error("Read the page first.");
+    await navigator.clipboard.writeText(contextNode.textContent);
+    setStatus("Page context copied. You can paste it into your ChatGPT conversation.");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not copy page context.");
   }
 });
 
