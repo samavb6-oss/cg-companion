@@ -35,7 +35,11 @@ Build output is generated under `.output/`.
 
 ## Permissions and privacy
 
-The first slice uses `activeTab`, `scripting` and `tabs`. Page access is initiated by the user from the extension popup. It does not request permanent access to every website, read password/payment fields, or send page content to a remote service.
+The first slice requests `activeTab` and `scripting`. The popup uses the active-tab grant from the user opening the extension; it does not request broad permanent host access. It does not request permanent access to every website, read password/payment fields, or send page content to a remote service.
+
+## Automated validation
+
+The GitHub Actions workflow builds the Chromium and Firefox targets and uploads the generated `.output/` files as a workflow artifact. A successful workflow run is required before treating either package as build-verified. Browser-specific runtime compatibility still requires testing in the actual target browsers.
 
 ## Planned milestones
 
