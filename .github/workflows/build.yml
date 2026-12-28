@@ -6,27 +6,46 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
+      # This repository uses Git's SHA-256 object format. actions/checkout
+      # currently initializes a SHA-1 worktree and cannot fetch it.
+      # Downloading the immutable commit archive avoids that object-format
+      # mismatch while still building the exact triggering commit.
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            --output "${RUNNER_TEMP}/source.tar.gz"
+          tar -xzf "${RUNNER_TEMP}/source.tar.gz" --strip-components=1 -C "${GITHUB_WORKSPACE}"
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
       - name: Install dependencies
         run: npm install
+
       - name: Type-check
         run: npm run typecheck
+
       - name: Build Chromium extension
         run: npm run build
+
       - name: Build Firefox extension
         run: npm run build:firefox
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
