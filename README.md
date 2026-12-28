@@ -1,2 +1,52 @@
-# cg-companion
-A free, open-source AI browser companion for Chrome, Brave, Vivaldi, Edge, Chromium, Firefox and Waterfox. Features a floating assistant, webpage understanding, visual capture, voice interaction and permission-controlled browser actions.
+# CG Companion
+
+A free, open-source browser companion for Chrome, Brave, Vivaldi, Edge, Chromium, Firefox and Waterfox.
+
+**One codebase. Two browser build targets. No paid API required for the extension shell.**
+
+## Current status
+
+The first vertical slice provides:
+- A browser-action popup.
+- A user-triggered floating CG panel injected into the active webpage.
+- User-triggered extraction of visible page text.
+- User-triggered capture of the visible tab.
+- No background page collection and no transmission of page content to a server.
+
+This is an early foundation, not a connected ChatGPT assistant yet. The extension currently displays and captures context locally; an approved, reliable assistant handoff is a separate milestone.
+
+## Browser targets
+
+- Chromium family: Chrome, Brave, Vivaldi, Edge and Chromium.
+- Firefox family: Firefox and Waterfox.
+
+## Development
+
+Requires Node.js 20+ and npm.
+
+```sh
+npm install
+npm run dev
+npm run build
+npm run build:firefox
+```
+
+Build output is generated under `.output/`.
+
+## Permissions and privacy
+
+The first slice uses `activeTab`, `scripting` and `tabs`. Page access is initiated by the user from the extension popup. It does not request permanent access to every website, read password/payment fields, or send page content to a remote service.
+
+## Planned milestones
+
+1. Verify build output for Chromium and Firefox.
+2. Add a robust draggable floating panel and accessible controls.
+3. Add selected-region and full-page capture where supported.
+4. Add browser-native voice input/output with explicit start/stop controls.
+5. Prototype a safe handoff into the user's existing ChatGPT workflow without pretending an unsupported private API exists.
+6. Add permission-gated browser actions with confirmation before consequential operations.
+7. Run automated and manual compatibility checks across the supported browser matrix.
+
+## Project status
+
+Early development. Browser installation and runtime behaviour must be verified before calling any browser supported.
