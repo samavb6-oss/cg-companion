@@ -171,8 +171,8 @@ attachButton.addEventListener("click", async () => {
           }
           const safeCopy = source.cloneNode(true) as HTMLElement;
           safeCopy.querySelectorAll("input, textarea, select, button, form, [contenteditable='true'], [contenteditable=''], [role='textbox'], script, style, noscript, iframe, object, embed").forEach((node) => node.remove());
-          const text = (safeCopy.innerText || safeCopy.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 12000);
-          pageContext = "TITLE: " + document.title + "\\nURL: " + location.href + "\\n\\n" + text;
+          const text = (safeCopy.innerText || safeCopy.textContent || "").replace(/\s+/g, " ").trim().slice(0, 12000);
+          pageContext = "TITLE: " + document.title + "\nURL: " + location.href + "\n\n" + text;
           output.textContent = pageContext;
           status.textContent = "Page text collected locally. Interactive fields were excluded.";
         });
