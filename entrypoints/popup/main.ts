@@ -43,7 +43,7 @@ async function readPage() {
       ).forEach((node) => node.remove());
 
       const text = (safeCopy.innerText || safeCopy.textContent || "")
-        .replace(/\\s+/g, " ")
+        .replace(/\s+/g, " ")
         .trim()
         .slice(0, 12000);
 
