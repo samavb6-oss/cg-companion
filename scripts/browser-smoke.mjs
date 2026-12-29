@@ -63,8 +63,17 @@ try {
   await popup.click("#read");
   await popup.waitForFunction(() => {
     const context = document.querySelector("#context");
-    return context && !context.hidden && context.textContent?.includes("ordinary article text");
-  });
+    const status = document.querySelector("#status")?.textContent || "";
+    return Boolean(context && !context.hidden) || /could not|open a regular|cannot be accessed|did not return/i.test(status);
+  }, { timeout: 10000 });
+  const readState = await popup.evaluate(() => ({
+    visible: !document.querySelector("#context")?.hidden,
+    context: document.querySelector("#context")?.textContent || "",
+    status: document.querySelector("#status")?.textContent || "",
+  }));
+  if (!readState.visible || !readState.context.includes("ordinary article text")) {
+    throw new Error("Page read smoke test failed: " + readState.status);
+  }
   const popupContext = await popup.$eval("#context", (node) => node.textContent || "");
   assert.ok(popupContext.includes("Browser integration fixture"));
   assert.ok(popupContext.includes("http://127.0.0.1:"));
