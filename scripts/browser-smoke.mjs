@@ -60,6 +60,23 @@ try {
   const popup = await popupTarget.asPage();
   await popup.waitForSelector("#read");
   console.log("Popup UI is ready.");
+  console.log(`Chromium version: ${await browser.version()}`);
+  const tabDiagnostics = await popup.evaluate(async () => {
+    const summarize = (tabs) => tabs.map((tab) => ({
+      hasId: Boolean(tab.id),
+      active: Boolean(tab.active),
+      protocol: tab.url ? (() => {
+        try { return new URL(tab.url).protocol; } catch { return "invalid"; }
+      })() : "unavailable",
+      hasTitle: Boolean(tab.title),
+    }));
+    return {
+      currentWindow: summarize(await chrome.tabs.query({ active: true, currentWindow: true })),
+      lastFocusedWindow: summarize(await chrome.tabs.query({ active: true, lastFocusedWindow: true })),
+      allWindows: summarize(await chrome.tabs.query({ active: true })),
+    };
+  });
+  console.log("Privacy-safe active-tab diagnostics:", JSON.stringify(tabDiagnostics));
 
   await popup.click("#read");
   await popup.waitForFunction(() => {
