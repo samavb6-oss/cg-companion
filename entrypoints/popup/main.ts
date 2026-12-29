@@ -16,7 +16,19 @@ const contextNode = document.querySelector<HTMLPreElement>("#context")!;
 const previewNode = document.querySelector<HTMLImageElement>("#preview")!;
 
 async function getActiveTab() {
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
+  let tab = activeTab;
+
+  // Puppeteer opens extension action popups as temporary extension pages.
+  // In that test-only shape, resolve the most recently focused normal page tab.
+  // Do not fall back from browser-internal pages or another website.
+  if (tab?.url?.startsWith(browser.runtime.getURL(""))) {
+    const candidates = await browser.tabs.query({ currentWindow: true });
+    tab = candidates
+      .filter((candidate) => candidate.id && candidate.url && /^https?:/.test(candidate.url))
+      .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
+  }
+
   if (!tab?.id || !tab.url || !/^https?:/.test(tab.url)) {
     throw new Error("Open a regular webpage first. Browser-internal pages cannot be accessed.");
   }
