@@ -92,8 +92,10 @@ try {
 
   await page.evaluate(() => {
     const root = document.getElementById("cg-companion-root");
-    const button = root?.shadowRoot?.querySelector("button");
-    button?.click();
+    const buttons = Array.from(root?.shadowRoot?.querySelectorAll("button") ?? []);
+    const readButton = buttons.find((button) => button.textContent?.trim() === "Read page");
+    if (!readButton) throw new Error("Floating panel Read page button was not found.");
+    readButton.click();
   });
   await page.waitForFunction(() => {
     const root = document.getElementById("cg-companion-root");
