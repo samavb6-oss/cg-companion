@@ -66,5 +66,12 @@ if (![2, 3].includes(firefox.manifest_version)) {
 if (!firefox.browser_specific_settings?.gecko?.id) {
   throw new Error(`${firefoxName}: Firefox Gecko extension ID is missing.`);
 }
+const dataPermissions = firefox.browser_specific_settings.gecko.data_collection_permissions;
+if (!Array.isArray(dataPermissions?.required) || dataPermissions.required.length !== 1 || dataPermissions.required[0] !== "none") {
+  throw new Error(`${firefoxName}: Firefox must explicitly declare that it collects no data.`);
+}
+if (dataPermissions.optional?.length) {
+  throw new Error(`${firefoxName}: optional data collection is not part of this project.`);
+}
 
 console.log("Validated the Chromium MV3 and Firefox browser builds.");
