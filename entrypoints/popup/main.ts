@@ -23,7 +23,10 @@ async function getActiveTab() {
   // In that test-only shape, resolve the most recently focused normal page tab.
   // Do not fall back from browser-internal pages or another website.
   if (tab?.url?.startsWith(browser.runtime.getURL(""))) {
-    const candidates = await browser.tabs.query({ currentWindow: true });
+    // Extension action popups may live in a separate temporary window,
+    // so currentWindow can contain no webpage tabs. Search all windows, but
+    // only use this fallback when the active tab is our own popup.
+    const candidates = await browser.tabs.query({});
     tab = candidates
       .filter((candidate) => candidate.id && candidate.url && /^https?:/.test(candidate.url))
       .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
