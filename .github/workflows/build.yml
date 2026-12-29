@@ -47,6 +47,9 @@ jobs:
       - name: Build Firefox extension
         run: npm run build:firefox
 
+      - name: Validate generated manifests
+        run: npm run validate:build
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
