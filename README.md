@@ -8,7 +8,8 @@ A free, open-source browser companion for Chrome, Brave, Vivaldi, Edge, Chromium
 
 The first vertical slice provides:
 - A browser-action popup.
-- A user-triggered floating CG panel injected into the active webpage.
+- A draggable floating CG panel with Shadow DOM styling isolated from the host webpage.
+- Panel actions to read page text, copy page context, and copy text explicitly selected by the user.
 - User-triggered extraction of visible page text.
 - User-triggered capture of the visible tab.
 - No background page collection and no transmission of page content to a server.
@@ -43,9 +44,8 @@ The GitHub Actions workflow builds the Chromium and Firefox targets and uploads 
 
 ## Planned milestones
 
-1. Verify build output for Chromium and Firefox.
-2. Add a robust draggable floating panel and accessible controls.
-3. Add selected-region and full-page capture where supported.
+1. Verify and package the Chromium and Firefox builds in CI.
+2. Add selected-region and full-page capture where supported.
 4. Add browser-native voice input/output with explicit start/stop controls.
 5. Prototype a safe handoff into the user's existing ChatGPT workflow without pretending an unsupported private API exists.
 6. Add permission-gated browser actions with confirmation before consequential operations.
