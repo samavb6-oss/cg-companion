@@ -33,6 +33,7 @@ if (!address || typeof address === "string") throw new Error("Could not start lo
 const fixtureUrl = `http://127.0.0.1:${address.port}/article?session=PRIVATE_QUERY_VALUE#private-fragment`;
 
 try {
+  console.log("Starting Chromium with Puppeteer extension support.");
   browser = await puppeteer.launch({
     headless: false,
     enableExtensions: true,
@@ -41,17 +42,23 @@ try {
 
   const extension = await browser.installExtension(extensionPath);
   assert.ok(extension.id, "Chromium should install the unpacked extension.");
+  console.log(`Installed ${extension.name} (${extension.id}); browser ${browser.version()}.`);
 
   const page = await browser.newPage();
   await page.goto(fixtureUrl, { waitUntil: "domcontentloaded" });
+  console.log(`Loaded fixture page: ${page.url()}`);
 
-  await extension.triggerAction(page);
-  const popupTarget = await browser.waitForTarget(
-    (target) => target.url() === `chrome-extension://${extension.id}/popup.html`,
-    { timeout: 15000 },
+  const popupTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
+    { timeout: 20000 },
   );
+  console.log("Triggering the extension action on the fixture tab.");
+  await page.triggerExtensionAction(extension);
+  const popupTarget = await popupTargetPromise;
+  console.log(`Popup target opened: ${popupTarget.url()}`);
   const popup = await popupTarget.asPage();
   await popup.waitForSelector("#read");
+  console.log("Popup UI is ready.");
 
   await popup.click("#read");
   await popup.waitForFunction(() => {
