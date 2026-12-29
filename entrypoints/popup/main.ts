@@ -26,7 +26,7 @@ async function getActiveTab() {
     // Extension action popups can have no active webpage tab in their own
     // temporary window. In that case, find the most recently used HTTP(S)
     // tab across windows so activeTab can target the page that opened us.
-    const candidates = await browser.tabs.query({});
+    const candidates = await browser.tabs.query({ active: true });
     tab = candidates
       .filter((candidate) => candidate.id && candidate.url && /^https?:/.test(candidate.url))
       .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
