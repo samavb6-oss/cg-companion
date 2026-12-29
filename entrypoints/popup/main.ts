@@ -1,5 +1,6 @@
 import "./style.css";
 import { browser } from "wxt/browser";
+import { collectPageContext } from "../../utils/page-context";
 
 const attachButton = document.querySelector<HTMLButtonElement>("#attach")!;
 const readButton = document.querySelector<HTMLButtonElement>("#read")!;
@@ -29,26 +30,7 @@ async function readPage() {
   const tab = await getActiveTab();
   const results = await browser.scripting.executeScript({
     target: { tabId: tab.id! },
-    func: () => {
-      const source = document.body;
-      if (!source) {
-        return { title: document.title, url: location.href, text: "" };
-      }
-
-      // Work on a detached copy and remove interactive/private fields before
-      // extracting text. Never read input values, editable regions or form data.
-      const safeCopy = source.cloneNode(true) as HTMLElement;
-      safeCopy.querySelectorAll(
-        "input, textarea, select, button, form, [contenteditable='true'], [contenteditable=''], [role='textbox'], script, style, noscript, iframe, object, embed"
-      ).forEach((node) => node.remove());
-
-      const text = (safeCopy.innerText || safeCopy.textContent || "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 12000);
-
-      return { title: document.title, url: location.href, text };
-    },
+    func: collectPageContext,
   });
   const page = results[0]?.result;
   if (!page) throw new Error("The page did not return readable content.");
@@ -170,9 +152,10 @@ attachButton.addEventListener("click", async () => {
             return;
           }
           const safeCopy = source.cloneNode(true) as HTMLElement;
-          safeCopy.querySelectorAll("input, textarea, select, button, form, [contenteditable='true'], [contenteditable=''], [role='textbox'], script, style, noscript, iframe, object, embed").forEach((node) => node.remove());
+          safeCopy.querySelectorAll("input, textarea, select, button, form, [contenteditable]:not([contenteditable='false']), [role='textbox'], script, style, noscript, iframe, object, embed").forEach((node) => node.remove());
           const text = (safeCopy.innerText || safeCopy.textContent || "").replace(/\s+/g, " ").trim().slice(0, 12000);
-          pageContext = "TITLE: " + document.title + "\nURL: " + location.href + "\n\n" + text;
+          const safeUrl = location.origin + location.pathname;
+          pageContext = "TITLE: " + document.title + "\nURL: " + safeUrl + "\n\n" + text;
           output.textContent = pageContext;
           status.textContent = "Page text collected locally. Interactive fields were excluded.";
         });
