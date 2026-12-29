@@ -22,10 +22,10 @@ async function getActiveTab() {
   // Puppeteer opens extension action popups as temporary extension pages.
   // In that test-only shape, resolve the most recently focused normal page tab.
   // Do not fall back from browser-internal pages or another website.
-  if (tab?.url?.startsWith(browser.runtime.getURL(""))) {
-    // Extension action popups may live in a separate temporary window,
-    // so currentWindow can contain no webpage tabs. Search all windows, but
-    // only use this fallback when the active tab is our own popup.
+  if (!tab || tab.url?.startsWith(browser.runtime.getURL(""))) {
+    // Extension action popups can have no active webpage tab in their own
+    // temporary window. In that case, find the most recently used HTTP(S)
+    // tab across windows so activeTab can target the page that opened us.
     const candidates = await browser.tabs.query({});
     tab = candidates
       .filter((candidate) => candidate.id && candidate.url && /^https?:/.test(candidate.url))
