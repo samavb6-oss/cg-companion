@@ -29,11 +29,26 @@ async function readPage() {
   const tab = await getActiveTab();
   const results = await browser.scripting.executeScript({
     target: { tabId: tab.id! },
-    func: () => ({
-      title: document.title,
-      url: location.href,
-      text: (document.body?.innerText || "").slice(0, 16000),
-    }),
+    func: () => {
+      const source = document.body;
+      if (!source) {
+        return { title: document.title, url: location.href, text: "" };
+      }
+
+      // Work on a detached copy and remove interactive/private fields before
+      // extracting text. Never read input values, editable regions or form data.
+      const safeCopy = source.cloneNode(true) as HTMLElement;
+      safeCopy.querySelectorAll(
+        "input, textarea, select, button, form, [contenteditable='true'], [contenteditable=''], [role='textbox'], script, style, noscript, iframe, object, embed"
+      ).forEach((node) => node.remove());
+
+      const text = (safeCopy.innerText || safeCopy.textContent || "")
+        .replace(/\\s+/g, " ")
+        .trim()
+        .slice(0, 12000);
+
+      return { title: document.title, url: location.href, text };
+    },
   });
   const page = results[0]?.result;
   if (!page) throw new Error("The page did not return readable content.");
