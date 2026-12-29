@@ -15,6 +15,9 @@ export default defineConfig({
           browser_specific_settings: {
             gecko: {
               id: "cg-companion@samsdigits.local",
+              data_collection_permissions: {
+                required: ["none"],
+              },
               strict_min_version: "128.0",
             },
           },
