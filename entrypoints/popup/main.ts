@@ -33,7 +33,20 @@ async function getActiveTab() {
   }
 
   if (!tab?.id || !tab.url || !/^https?:/.test(tab.url)) {
-    throw new Error("Open a regular webpage first. Browser-internal pages cannot be accessed.");
+    // Keep diagnostics privacy-safe: never include tab URLs, titles, or page content.
+    const activeCandidates = await browser.tabs.query({ active: true });
+    const diagnostics = activeCandidates.map((candidate) => ({
+      hasId: Boolean(candidate.id),
+      hasUrl: Boolean(candidate.url),
+      protocol: candidate.url ? (() => {
+        try { return new URL(candidate.url).protocol; } catch { return "invalid"; }
+      })() : "unavailable",
+    }));
+    throw new Error(
+      "Open a regular webpage first. Browser-internal pages cannot be accessed. " +
+      "(active candidates: " + diagnostics.length + "; " +
+      JSON.stringify(diagnostics) + ")",
+    );
   }
   titleNode.textContent = tab.title || "Current webpage";
   urlNode.textContent = sanitizePageUrl(tab.url);
