@@ -1,6 +1,7 @@
 import "./style.css";
 import { browser } from "wxt/browser";
 import { collectPageContext } from "../../utils/page-context";
+import { sanitizePageUrl } from "../../utils/safe-url";
 
 const attachButton = document.querySelector<HTMLButtonElement>("#attach")!;
 const readButton = document.querySelector<HTMLButtonElement>("#read")!;
@@ -18,7 +19,7 @@ async function getActiveTab() {
     throw new Error("Open a regular webpage first. Browser-internal pages cannot be accessed.");
   }
   titleNode.textContent = tab.title || "Current webpage";
-  urlNode.textContent = tab.url;
+  urlNode.textContent = sanitizePageUrl(tab.url);
   return tab;
 }
 
