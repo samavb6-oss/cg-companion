@@ -77,6 +77,20 @@ try {
     };
   });
   console.log("Privacy-safe active-tab diagnostics:", JSON.stringify(tabDiagnostics));
+  const permissionProbe = await popup.evaluate(async () => {
+    const [candidate] = await chrome.tabs.query({ active: true });
+    if (!candidate?.id) return { foundCandidate: false };
+    try {
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: candidate.id },
+        func: () => ({ protocol: location.protocol, isFixture: document.title === "CG Companion smoke test" }),
+      });
+      return { foundCandidate: true, injectionSucceeded: true, ...result.result };
+    } catch (error) {
+      return { foundCandidate: true, injectionSucceeded: false, errorName: error?.name || "unknown" };
+    }
+  });
+  console.log("Privacy-safe active-tab permission probe:", JSON.stringify(permissionProbe));
 
   await popup.click("#read");
   await popup.waitForFunction(() => {
