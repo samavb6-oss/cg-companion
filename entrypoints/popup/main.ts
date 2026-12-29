@@ -64,13 +64,13 @@ async function readPage() {
 attachButton.addEventListener("click", async () => {
   try {
     const tab = await getActiveTab();
-    await browser.scripting.executeScript({
+    const injection = await browser.scripting.executeScript({
       target: { tabId: tab.id! },
       func: () => {
         const existing = document.getElementById("cg-companion-root");
         if (existing) {
           existing.remove();
-          return;
+          return "removed";
         }
 
         // Keep the companion's UI isolated from the host page's CSS.
@@ -209,9 +209,15 @@ attachButton.addEventListener("click", async () => {
         panel.append(header, body);
         shadow.append(style, panel);
         document.documentElement.append(host);
+        return "added";
       },
     });
-    setStatus("CG has been added to this page. Click the floating panel's Close button to remove it.");
+    const action = injection[0]?.result;
+    setStatus(
+      action === "removed"
+        ? "CG Companion has been removed from this page."
+        : "CG has been added to this page. Click the floating panel's Close button to remove it."
+    );
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not attach CG to this page.");
   }
