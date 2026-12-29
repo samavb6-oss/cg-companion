@@ -19,7 +19,7 @@ This is an early foundation, not a connected ChatGPT assistant yet. The extensio
 ## Browser targets
 
 - Chromium family: Chrome, Brave, Vivaldi, Edge and Chromium.
-- Firefox family: Firefox and Waterfox.
+- Firefox family: Firefox desktop 140+ and Waterfox 6.6+ (Gecko ESR 140 or newer). Firefox for Android is not currently a supported target.
 
 ## Development
 
@@ -40,7 +40,7 @@ The first slice requests `activeTab` and `scripting`. The popup uses the active-
 
 ## Automated validation
 
-The GitHub Actions workflow builds the Chromium and Firefox targets and uploads the generated `.output/` files as a workflow artifact. A successful workflow run is required before treating either package as build-verified. Browser-specific runtime compatibility still requires testing in the actual target browsers.
+The GitHub Actions workflow runs the dependency audit gate, TypeScript checks, Chromium and Firefox builds, manifest validation, Mozilla `web-ext lint` for Firefox, and ZIP packaging. High or critical npm audit findings fail the workflow. A successful run is required before treating either package as build-verified. Browser-specific runtime compatibility still requires testing in the actual target browsers.
 
 ## Planned milestones
 
