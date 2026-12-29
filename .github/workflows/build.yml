@@ -80,6 +80,9 @@ jobs:
       - name: Validate generated manifests
         run: npm run validate:build
 
+      - name: Test Chromium extension in a real browser
+        run: xvfb-run -a node scripts/browser-smoke.mjs
+
       - name: Lint Firefox extension with Mozilla web-ext
         run: npx --yes web-ext@10 lint --source-dir .output/firefox-mv2
 
