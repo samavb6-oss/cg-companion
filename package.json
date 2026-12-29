@@ -12,11 +12,13 @@
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
     "typecheck": "wxt prepare && tsc --noEmit",
-    "validate:build": "node scripts/validate-build.mjs"
+    "validate:build": "node scripts/validate-build.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.3",
-    "wxt": "^0.21.5"
+    "wxt": "^0.21.5",
+    "linkedom": "^0.18.12"
   },
   "overrides": {
     "linkedom": {
