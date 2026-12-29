@@ -50,11 +50,12 @@ jobs:
             '',
             `Counts: ${JSON.stringify(counts)}`,
             '',
-            '| Package | Severity | Direct | Range | Fix available |',
-            '|---|---|---:|---|---|',
+            '| Package | Severity | Direct | Range | Fix available | Advisory details |',
+            '|---|---|---:|---|---|---|',
           ];
           for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
-            lines.push(`| ${name} | ${item.severity} | ${item.isDirect ? 'yes' : 'no'} | ${item.range ?? 'n/a'} | ${JSON.stringify(item.fixAvailable ?? false)} |`);
+            const details = (item.via ?? []).map((entry) => typeof entry === 'string' ? entry : `${entry.title ?? 'Advisory'}: ${entry.url ?? 'URL unavailable'} (range ${entry.range ?? 'n/a'})`).join('<br>');
+            lines.push(`| ${name} | ${item.severity} | ${item.isDirect ? 'yes' : 'no'} | ${item.range ?? 'n/a'} | ${JSON.stringify(item.fixAvailable ?? false)} | ${details || 'No advisory details'} |`);
           }
           const summary = lines.join('\\n');
           console.log(summary);
