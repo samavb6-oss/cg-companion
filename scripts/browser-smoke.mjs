@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import puppeteer from "puppeteer";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const extensionPath = path.join(root, ".output", "chrome-mv3");
+const fixture = `<!doctype html>
+<html><head><title>CG Companion smoke test</title></head>
+<body>
+  <main>
+    <h1>Browser integration fixture</h1>
+    <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
+    <form><label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
+      <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
+      <button type="button">Form action</button>
+    </form>
+    <div contenteditable="true">DO_NOT_COLLECT_EDITABLE_VALUE</div>
+  </main>
+  <script>document.body.dataset.fixtureScript = "DO_NOT_COLLECT_SCRIPT_VALUE";</script>
+</body></html>`;
+
+const server = http.createServer((_request, response) => {
+  response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  response.end(fixture);
+});
+
+let browser;
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const address = server.address();
+if (!address || typeof address === "string") throw new Error("Could not start local fixture server.");
+const fixtureUrl = `http://127.0.0.1:${address.port}/article?session=PRIVATE_QUERY_VALUE#private-fragment`;
+
+try {
+  browser = await puppeteer.launch({
+    headless: false,
+    enableExtensions: true,
+    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  });
+
+  const extension = await browser.installExtension(extensionPath);
+  assert.ok(extension.id, "Chromium should install the unpacked extension.");
+
+  const page = await browser.newPage();
+  await page.goto(fixtureUrl, { waitUntil: "domcontentloaded" });
+
+  await extension.triggerAction(page);
+  const popupTarget = await browser.waitForTarget(
+    (target) => target.url().startsWith(`chrome-extension://${extension.id}/`),
+    { timeout: 15000 },
+  );
+  const popup = await popupTarget.asPage();
+  await popup.waitForSelector("#read");
+
+  await popup.click("#read");
+  await popup.waitForFunction(() => {
+    const context = document.querySelector("#context");
+    return context && !context.hidden && context.textContent?.includes("ordinary article text");
+  });
+  const popupContext = await popup.$eval("#context", (node) => node.textContent || "");
+  assert.ok(popupContext.includes("Browser integration fixture"));
+  assert.ok(popupContext.includes("http://127.0.0.1:"));
+  assert.ok(!popupContext.includes("PRIVATE_QUERY_VALUE"));
+  assert.ok(!popupContext.includes("private-fragment"));
+  assert.ok(!popupContext.includes("DO_NOT_COLLECT_INPUT_VALUE"));
+  assert.ok(!popupContext.includes("DO_NOT_COLLECT_TEXTAREA_VALUE"));
+  assert.ok(!popupContext.includes("DO_NOT_COLLECT_EDITABLE_VALUE"));
+  assert.ok(!popupContext.includes("DO_NOT_COLLECT_SCRIPT_VALUE"));
+  console.log("PASS: popup reads the active page and filters private interactive content.");
+
+  await popup.click("#attach");
+  await page.waitForFunction(() => Boolean(document.getElementById("cg-companion-root")));
+  console.log("PASS: popup adds the floating companion to the active page.");
+
+  const panel = page.locator("#cg-companion-root");
+  const shadowRead = panel.locator("button", { hasText: "Read page" });
+  await shadowRead.click();
+  await panel.locator("pre").waitFor();
+  const panelText = await panel.locator("pre").textContent();
+  assert.ok(panelText?.includes("ordinary article text"));
+  assert.ok(!panelText?.includes("DO_NOT_COLLECT_INPUT_VALUE"));
+  assert.ok(!panelText?.includes("DO_NOT_COLLECT_EDITABLE_VALUE"));
+  console.log("PASS: floating panel reads page text without collecting form or editable values.");
+
+  await panel.locator("button[aria-label='Close CG Companion']").click();
+  await page.waitForFunction(() => !document.getElementById("cg-companion-root"));
+  console.log("PASS: floating companion closes and removes its page element.");
+
+  await popup.click("#capture");
+  await popup.waitForFunction(() => {
+    const preview = document.querySelector("#preview");
+    return preview && !preview.hidden && preview.src.startsWith("data:image/png");
+  });
+  console.log("PASS: popup captures the visible tab and displays a local PNG preview.");
+
+  console.log("Chromium extension runtime smoke tests passed.");
+} finally {
+  if (browser) await browser.close();
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+}
