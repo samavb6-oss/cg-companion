@@ -40,7 +40,7 @@ The first slice requests `activeTab` and `scripting`. The popup uses the active-
 
 ## Automated validation
 
-The GitHub Actions workflow runs the dependency audit gate, TypeScript checks, Chromium and Firefox builds, manifest validation, Mozilla `web-ext lint` for Firefox, and ZIP packaging. High or critical npm audit findings fail the workflow. A successful run is required before treating either package as build-verified. CI also runs focused tests for page-text filtering, editable-field exclusion, URL query/fragment redaction (including the popup's displayed URL), credential removal, and the 12,000-character extraction limit. Browser-specific runtime compatibility still requires testing in the actual target browsers.
+The GitHub Actions workflow runs the dependency audit gate, TypeScript checks, Chromium and Firefox builds, manifest validation, Mozilla `web-ext lint` for Firefox, and ZIP packaging. High or critical npm audit findings fail the workflow. A successful run is required before treating either package as build-verified. CI also runs focused tests for page-text filtering, editable-field exclusion, URL query/fragment redaction (including the popup's displayed URL), credential removal, and the 12,000-character extraction limit. It also launches the Chromium extension in a real browser to exercise popup page reading, privacy filtering, floating-panel insertion/removal, and visible-tab screenshot capture. Browser-specific runtime compatibility still requires testing in the actual target browsers.
 
 ## Planned milestones
 
