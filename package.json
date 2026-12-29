@@ -15,7 +15,6 @@
     "validate:build": "node scripts/validate-build.mjs"
   },
   "devDependencies": {
-    "@types/chrome": "^0.1.35",
     "typescript": "^5.7.3",
     "wxt": "^0.21.5"
   }
