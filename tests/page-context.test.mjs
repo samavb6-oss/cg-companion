@@ -30,7 +30,7 @@ test("collects article text while excluding interactive and editable content", (
     assert.equal(result.url, "https://example.test/article");
     assert.match(result.text, /Public headline/);
     assert.match(result.text, /Public article text/);
-    assert.equal(result.text.includes("\\n"), false, "Whitespace should be normalized to single spaces.");
+    assert.equal(/\s{2,}/.test(result.text), false, "Whitespace should be normalized to single spaces.");
     for (const privateText of [
       "private draft text",
       "private selection",
