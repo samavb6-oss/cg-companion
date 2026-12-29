@@ -109,6 +109,34 @@ try {
   });
   console.log("PASS: popup captures the visible tab and displays a local PNG preview.");
 
+  const popupBox = await popup.$eval("#capture-region", (node) => {
+    const rect = node.getBoundingClientRect();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  });
+  await popup.mouse.click(popupBox.x, popupBox.y);
+  await page.waitForSelector("#cg-companion-selection-overlay");
+  const viewport = page.viewport();
+  assert.ok(viewport, "Fixture page should have a viewport.");
+  await page.mouse.move(80, 90);
+  await page.mouse.down();
+  await page.mouse.move(360, 260, { steps: 8 });
+  await page.mouse.up();
+  await popup.waitForFunction(() => {
+    const preview = document.querySelector("#preview");
+    return preview && !preview.hidden && preview.src.startsWith("data:image/png");
+  });
+  const cropSize = await popup.$eval("#preview", (node) => {
+    const image = node;
+    return new Promise((resolve) => {
+      if (image.complete && image.naturalWidth) resolve({ width: image.naturalWidth, height: image.naturalHeight });
+      image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    });
+  });
+  assert.ok(cropSize.width > 0 && cropSize.height > 0);
+  assert.ok(cropSize.width < 1200 && cropSize.height < 900, "Selected crop should be smaller than the full viewport.");
+  await page.waitForFunction(() => !document.getElementById("cg-companion-selection-overlay"));
+  console.log(`PASS: selected-region capture returns a cropped PNG (${cropSize.width}×${cropSize.height}).`);
+
   console.log("Chromium extension runtime smoke tests passed.");
 } finally {
   if (browser) await browser.close();
