@@ -77,6 +77,9 @@ jobs:
       - name: Validate generated manifests
         run: npm run validate:build
 
+      - name: Lint Firefox extension with Mozilla web-ext
+        run: npx --yes web-ext@10 lint --source-dir .output/firefox-mv2
+
       - name: Package Chromium extension
         run: npm run zip
 
