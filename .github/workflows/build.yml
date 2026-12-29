@@ -68,6 +68,9 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
+      - name: Test page-context privacy filters
+        run: npm test
+
       - name: Build Chromium extension
         run: npm run build
 
