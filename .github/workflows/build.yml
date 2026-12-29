@@ -50,6 +50,12 @@ jobs:
       - name: Validate generated manifests
         run: npm run validate:build
 
+      - name: Package Chromium extension
+        run: npm run zip
+
+      - name: Package Firefox extension
+        run: npm run zip:firefox
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
