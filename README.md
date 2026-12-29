@@ -36,7 +36,7 @@ Build output is generated under `.output/`.
 
 ## Permissions and privacy
 
-The first slice requests `activeTab` and `scripting`. The popup uses the active-tab grant from the user opening the extension; it does not request broad permanent host access. It does not request permanent access to every website, read password/payment fields, or send page content to a remote service.
+The first slice requests `activeTab` and `scripting`. The popup uses the active-tab grant from the user opening the extension; it does not request broad permanent host access. It does not request permanent access to every website, read password/payment fields, or send page content to a remote service. The Firefox build explicitly declares `required: ["none"]` for Mozilla's built-in data-collection consent system.
 
 ## Automated validation
 
