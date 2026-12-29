@@ -46,10 +46,10 @@ The GitHub Actions workflow builds the Chromium and Firefox targets and uploads 
 
 1. Verify and package the Chromium and Firefox builds in CI.
 2. Add selected-region and full-page capture where supported.
-4. Add browser-native voice input/output with explicit start/stop controls.
-5. Prototype a safe handoff into the user's existing ChatGPT workflow without pretending an unsupported private API exists.
-6. Add permission-gated browser actions with confirmation before consequential operations.
-7. Run automated and manual compatibility checks across the supported browser matrix.
+3. Add browser-native voice input/output with explicit start/stop controls.
+4. Prototype a safe handoff into the user's existing ChatGPT workflow without pretending an unsupported private API exists.
+5. Add permission-gated browser actions with confirmation before consequential operations.
+6. Run automated and manual compatibility checks across the supported browser matrix.
 
 ## Project status
 
