@@ -46,7 +46,8 @@ try {
 
   const page = await browser.newPage();
   await page.goto(fixtureUrl, { waitUntil: "domcontentloaded" });
-  console.log(`Loaded fixture page: ${page.url()}`);
+  await page.bringToFront();
+  console.log(`Loaded and focused fixture page: ${page.url()}`);
 
   const popupTargetPromise = browser.waitForTarget(
     (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
