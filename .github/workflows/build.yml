@@ -38,6 +38,29 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Inspect dependency audit findings
+        run: |
+          npm audit --json > "${RUNNER_TEMP}/npm-audit.json" || true
+          node - "${RUNNER_TEMP}/npm-audit.json" <<'NODE'
+          const fs = require('node:fs');
+          const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const counts = report.metadata?.vulnerabilities ?? {};
+          const lines = [
+            '### npm audit (diagnostic only)',
+            '',
+            `Counts: ${JSON.stringify(counts)}`,
+            '',
+            '| Package | Severity | Direct | Range | Fix available |',
+            '|---|---|---:|---|---|',
+          ];
+          for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+            lines.push(`| ${name} | ${item.severity} | ${item.isDirect ? 'yes' : 'no'} | ${item.range ?? 'n/a'} | ${JSON.stringify(item.fixAvailable ?? false)} |`);
+          }
+          const summary = lines.join('\\n');
+          console.log(summary);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\\n');
+          NODE
+
       - name: Type-check
         run: npm run typecheck
 
