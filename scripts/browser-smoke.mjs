@@ -47,7 +47,7 @@ try {
 
   await extension.triggerAction(page);
   const popupTarget = await browser.waitForTarget(
-    (target) => target.url().startsWith(`chrome-extension://${extension.id}/`),
+    (target) => target.url() === `chrome-extension://${extension.id}/popup.html`,
     { timeout: 15000 },
   );
   const popup = await popupTarget.asPage();
@@ -73,17 +73,25 @@ try {
   await page.waitForFunction(() => Boolean(document.getElementById("cg-companion-root")));
   console.log("PASS: popup adds the floating companion to the active page.");
 
-  const panel = page.locator("#cg-companion-root");
-  const shadowRead = panel.locator("button", { hasText: "Read page" });
-  await shadowRead.click();
-  await panel.locator("pre").waitFor();
-  const panelText = await panel.locator("pre").textContent();
-  assert.ok(panelText?.includes("ordinary article text"));
-  assert.ok(!panelText?.includes("DO_NOT_COLLECT_INPUT_VALUE"));
-  assert.ok(!panelText?.includes("DO_NOT_COLLECT_EDITABLE_VALUE"));
+  await page.evaluate(() => {
+    const root = document.getElementById("cg-companion-root");
+    const button = root?.shadowRoot?.querySelector("button");
+    button?.click();
+  });
+  await page.waitForFunction(() => {
+    const root = document.getElementById("cg-companion-root");
+    return Boolean(root?.shadowRoot?.querySelector("pre")?.textContent?.includes("ordinary article text"));
+  });
+  const panelText = await page.evaluate(() => document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("pre")?.textContent || "");
+  assert.ok(panelText.includes("ordinary article text"));
+  assert.ok(!panelText.includes("DO_NOT_COLLECT_INPUT_VALUE"));
+  assert.ok(!panelText.includes("DO_NOT_COLLECT_EDITABLE_VALUE"));
   console.log("PASS: floating panel reads page text without collecting form or editable values.");
 
-  await panel.locator("button[aria-label='Close CG Companion']").click();
+  await page.evaluate(() => {
+    const root = document.getElementById("cg-companion-root");
+    root?.shadowRoot?.querySelector("button[aria-label='Close CG Companion']")?.click();
+  });
   await page.waitForFunction(() => !document.getElementById("cg-companion-root"));
   console.log("PASS: floating companion closes and removes its page element.");
 
