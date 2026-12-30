@@ -252,8 +252,6 @@ def main() -> None:
         wait.until(lambda d: d.execute_script("return window.scrollY === 0"))
         print(f"PASS: {browser_name} user-controlled scroll down and return-to-top actions work.")
 
-        panel_host = driver.find_element(By.ID, "cg-companion-root")
-        panel_shadow = panel_host.shadow_root
         panel_shadow.find_element(By.ID, "cg-select-target").click()
         safe_target = driver.find_element(By.ID, "safe-action")
         ActionChains(driver).move_to_element(safe_target).click().perform()
