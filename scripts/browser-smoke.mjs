@@ -94,7 +94,15 @@ try {
           return { tabCount: candidates.length, attempts };
         }
       } catch (error) {
-        attempts.push({ injectionSucceeded: false, errorName: error?.name || "unknown" });
+        const rawMessage = String(error?.message || "");
+        const safeMessage = rawMessage
+          .replace(/https?:\\/\\/[^\\s"'<>]+/g, "<redacted-url>")
+          .replace(/chrome-extension:\\/\\/[^\\s"'<>]+/g, "<redacted-extension-url>");
+        attempts.push({
+          injectionSucceeded: false,
+          errorName: error?.name || "unknown",
+          errorMessage: safeMessage.slice(0, 240),
+        });
       }
     }
     return { tabCount: candidates.length, attempts };
