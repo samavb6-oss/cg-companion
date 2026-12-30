@@ -5,7 +5,10 @@ import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const extensionPath = path.join(root, ".output", "chrome-mv3");
+const extensionPath = process.env.CG_EXTENSION_PATH
+  ? path.resolve(process.env.CG_EXTENSION_PATH)
+  : path.join(root, ".output", "chrome-mv3");
+const directPopupMode = process.env.CG_BROWSER_DIRECT_POPUP === "1";
 const fixture = `<!doctype html>
 <html><head><title>CG Companion smoke test</title>
 <style>html,body{margin:0;background:linear-gradient(to bottom,rgb(250,0,200) 0 900px,rgb(0,180,0) 900px 1350px,rgb(0,0,250) 1350px 1800px);min-height:1800px}#capture-fixed-header{position:fixed;top:0;left:0;right:0;height:36px;background:rgb(255,0,0);z-index:99999}</style></head>
@@ -31,6 +34,21 @@ const server = http.createServer((_request, response) => {
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   response.end(fixture);
 });
+
+async function openExtensionPopup(browser, page, extension) {
+  if (directPopupMode) {
+    const popup = await browser.newPage();
+    await popup.goto(`chrome-extension://${extension.id}/popup.html`, { waitUntil: "domcontentloaded" });
+    return popup;
+  }
+  const targetPromise = browser.waitForTarget(
+    (target) => target.type() === "page"
+      && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
+    { timeout: 20000 },
+  );
+  await page.triggerExtensionAction(extension);
+  return (await targetPromise).asPage();
+}
 
 let browser;
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -62,15 +80,9 @@ try {
   assert.ok(extension.id, "Chromium should install the unpacked extension.");
   console.log(`Installed ${extension.name} (${extension.id}); browser ${browser.version()}.`);
 
-  const popupTargetPromise = browser.waitForTarget(
-    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
-    { timeout: 20000 },
-  );
-  console.log("Triggering the extension action on the fixture tab.");
-  await page.triggerExtensionAction(extension);
-  const popupTarget = await popupTargetPromise;
-  console.log(`Popup target opened: ${popupTarget.url()}`);
-  let popup = await popupTarget.asPage();
+  console.log("Opening the extension popup on the fixture tab.");
+  let popup = await openExtensionPopup(browser, page, extension);
+  console.log(`Popup target opened: ${popup.url()}`);
   await popup.waitForSelector("#read");
   console.log("Popup UI is ready.");
   console.log(`Chromium version: ${await browser.version()}`);
@@ -421,12 +433,8 @@ try {
 
   // Clicking the webpage closes Chromium's browser-action popup. Reopen it
   // before continuing with the screenshot controls.
-  const capturePopupTargetPromise = browser.waitForTarget(
-    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
-    { timeout: 10000 },
-  );
-  await page.triggerExtensionAction(extension);
-  popup = await (await capturePopupTargetPromise).asPage();
+  if (directPopupMode && !popup.isClosed()) await popup.close();
+  popup = await openExtensionPopup(browser, page, extension);
   await popup.waitForSelector("#capture");
   console.log("PASS: popup reopens after the confirmed page action.");
 
@@ -466,12 +474,7 @@ try {
 
   // The clipboard readback closes the action popup; invoke it again on the
   // still-focused fixture tab before continuing the selected-region test.
-  const reopenedPopupTargetPromise = browser.waitForTarget(
-    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
-    { timeout: 10000 },
-  );
-  await page.triggerExtensionAction(extension);
-  popup = await (await reopenedPopupTargetPromise).asPage();
+  popup = await openExtensionPopup(browser, page, extension);
   await popup.waitForSelector("#capture-region");
 
   const regionTargetPromise = browser.waitForTarget(
@@ -482,6 +485,7 @@ try {
   const regionTarget = await regionTargetPromise;
   const regionPage = await regionTarget.asPage();
   await regionPage.waitForSelector("#status");
+  if (directPopupMode && !popup.isClosed()) await popup.close();
   await page.waitForSelector("#cg-companion-selection-overlay");
   const viewport = page.viewport();
   assert.ok(viewport, "Fixture page should have a viewport.");
@@ -542,13 +546,8 @@ try {
   // Verify full-page tile stitching, fixed-header suppression, and scroll restoration.
   await page.evaluate(() => window.scrollTo(0, 123));
   const originalScrollY = await page.evaluate(() => window.scrollY);
-  const fullPagePopupTargetPromise = browser.waitForTarget(
-    (target) => target.type() === "page" && target.url().startsWith("chrome-extension://" + extension.id + "/popup.html"),
-    { timeout: 10000 },
-  );
   await page.bringToFront();
-  await page.triggerExtensionAction(extension);
-  const fullPagePopup = await (await fullPagePopupTargetPromise).asPage();
+  const fullPagePopup = await openExtensionPopup(browser, page, extension);
   await fullPagePopup.waitForSelector("#capture-full-page");
   await fullPagePopup.click("#capture-full-page");
   try {
