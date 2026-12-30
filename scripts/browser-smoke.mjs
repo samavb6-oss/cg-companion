@@ -285,6 +285,67 @@ try {
 
   await page.evaluate(() => {
     const root = document.getElementById("cg-companion-root");
+    const entry = root?.shadowRoot?.querySelector("#cg-url-entry");
+    if (!entry) throw new Error("URL entry control was not found.");
+    entry.value = "javascript:alert(1)";
+    entry.dispatchEvent(new Event("input", { bubbles: true }));
+    root?.shadowRoot?.querySelector("#cg-preview-url")?.click();
+  });
+  const rejectedUrl = await page.evaluate(() => {
+    const root = document.getElementById("cg-companion-root");
+    return {
+      hidden: root?.shadowRoot?.querySelector("#cg-open-url")?.hidden,
+      status: root?.shadowRoot?.querySelector(".status")?.textContent || "",
+    };
+  });
+  assert.equal(rejectedUrl.hidden, true);
+  assert.ok(rejectedUrl.status.includes("Only HTTP and HTTPS URLs are allowed."));
+
+  await page.evaluate((url) => {
+    const root = document.getElementById("cg-companion-root");
+    const entry = root?.shadowRoot?.querySelector("#cg-url-entry");
+    if (!entry) throw new Error("URL entry control was not found.");
+    entry.value = url;
+    entry.dispatchEvent(new Event("input", { bubbles: true }));
+    root?.shadowRoot?.querySelector("#cg-preview-url")?.click();
+  }, fixtureUrl);
+  const urlPreviewState = await page.evaluate(() => {
+    const root = document.getElementById("cg-companion-root");
+    const shadow = root?.shadowRoot;
+    const link = shadow?.querySelector("#cg-open-url");
+    return {
+      preview: shadow?.querySelector("#cg-url-preview")?.textContent || "",
+      href: link?.getAttribute("href") || "",
+      target: link?.getAttribute("target") || "",
+      rel: link?.getAttribute("rel") || "",
+      hidden: Boolean(link?.hidden),
+    };
+  });
+  assert.equal(urlPreviewState.hidden, false);
+  assert.equal(urlPreviewState.href, fixtureUrl);
+  assert.equal(urlPreviewState.target, "_blank");
+  assert.ok(urlPreviewState.rel.includes("noopener") && urlPreviewState.rel.includes("noreferrer"));
+  assert.ok(urlPreviewState.preview.includes("Query or fragment: present"));
+  assert.ok(!urlPreviewState.preview.includes("PRIVATE_QUERY_VALUE"));
+  assert.ok(!urlPreviewState.preview.includes("private-fragment"));
+  const openUrlPoint = await page.evaluate(() => {
+    const link = document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-open-url");
+    if (!link) throw new Error("Validated URL link was not found.");
+    link.scrollIntoView({ block: "center" });
+    const rect = link.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+  const openedTabPromise = page.waitForEvent("popup", { timeout: 10000 });
+  await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
+  const openedTab = await openedTabPromise;
+  await openedTab.waitForSelector("#public-copy");
+  assert.equal(openedTab.url(), fixtureUrl);
+  await openedTab.close();
+  await page.bringToFront();
+  console.log("PASS: URL navigation rejects unsafe schemes, hides query/fragment in preview, and opens the exact HTTP(S) URL in a new tab only after a click.");
+
+  await page.evaluate(() => {
+    const root = document.getElementById("cg-companion-root");
     root?.shadowRoot?.querySelector("button[aria-label='Close CG Companion']")?.click();
   });
   await page.waitForFunction(() => !document.getElementById("cg-companion-root"));
