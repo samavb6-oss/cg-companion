@@ -185,6 +185,7 @@ async function captureFullPage(): Promise<void> {
 
     for (let index = 1; index < plan.tiles.length; index += 1) {
       const tile = plan.tiles[index];
+      if (!tile) throw new Error("The screenshot tile plan is incomplete. Please retry.");
       const actual = await scrollTo(tile.x, tile.y);
       if (!actual || Math.abs(actual.x - tile.x) > 1 || Math.abs(actual.y - tile.y) > 1) {
         throw new Error("The webpage changed its scroll range during capture. Please retry after it finishes loading.");
