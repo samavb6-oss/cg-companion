@@ -49,7 +49,7 @@ These are automated runtime checks. Manual compatibility checks are still needed
 
 ## Planned milestones
 1. Verify and package the Chromium and Firefox builds in CI. **Complete.**
-2. Add selected-region and full-page capture where supported. **Selected-region capture complete; full-page capture remains open.**
+2. Add selected-region and full-page capture where supported. **Selected-region capture is verified in Chromium, Firefox and Waterfox. Full-page capture is implemented and Chromium-smoke verified: bounded tile stitching, fixed/sticky element suppression, and original scroll-position restoration. Full-page runtime coverage in Firefox and Waterfox remains open.**
 3. Add accessible visual labels and SVG text to page context. **Initial metadata extraction complete; pixel-based image/chart interpretation remains open.**
 4. Add browser-native voice input/output with explicit start/stop controls. **Native speech output, local microphone recording and local-only speech-to-text controls implemented. Real acoustic transcription and language-pack installation still need hands-on verification.**
 5. Prototype a safe handoff into the user's existing ChatGPT workflow without pretending an unsupported private API exists. **Manual, user-controlled PNG clipboard handoff implemented; automatic integration remains open.**
