@@ -277,6 +277,22 @@ try {
     "The selected-region PNG should be smaller than the full viewport PNG.");
   console.log(`PASS: selected-region copy writes a PNG image to the clipboard (${regionClipboardImage.size} bytes).`);
 
+  // Verify Escape cancellation returns focus to the persistent capture page.
+  const cancelTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/region-capture.html`),
+    { timeout: 10000 },
+  );
+  await popup.click("#capture-region");
+  const cancelTarget = await cancelTargetPromise;
+  const cancelPage = await cancelTarget.asPage();
+  await cancelPage.waitForSelector("#status");
+  await page.waitForSelector("#cg-companion-selection-overlay");
+  await page.keyboard.press("Escape");
+  await cancelPage.waitForFunction(() => /cancelled/i.test(document.querySelector("#status")?.textContent || ""), { timeout: 10000 });
+  await cancelPage.waitForFunction(() => document.visibilityState === "visible", { timeout: 10000 });
+  await page.waitForFunction(() => !document.getElementById("cg-companion-selection-overlay"));
+  console.log("PASS: Escape cancels region selection, removes the overlay, and returns focus to the capture page.");
+
   console.log("Chromium extension runtime smoke tests passed.");
 } finally {
   if (browser) await browser.close();
