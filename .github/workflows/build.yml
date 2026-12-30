@@ -117,6 +117,21 @@ jobs:
       - name: Test Firefox extension in a real browser
         run: xvfb-run -a python scripts/firefox-smoke.py
 
+      - name: Verify Firefox test-only permissions were removed
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import fs from "node:fs";
+          const manifest = JSON.parse(fs.readFileSync(".output/firefox-mv2/manifest.json", "utf8"));
+          const permissions = manifest.permissions ?? [];
+          assert.ok(!permissions.includes("<all_urls>"), "CI-only all-URLs permission must not ship");
+          assert.ok(!permissions.some((permission) => permission.startsWith("http://127.0.0.1/")), "CI-only loopback access must not ship");
+          assert.ok(!permissions.includes("tabs"), "Broad tabs permission must not ship");
+          assert.ok(!permissions.includes("clipboardRead"), "Clipboard read permission must not ship");
+          assert.equal(manifest.host_permissions?.length ?? 0, 0, "Permanent host permissions must not ship");
+          console.log("PASS: Firefox build manifest restored to production least-privilege permissions.");
+          NODE
+
       - name: Package Chromium extension
         run: npm run zip
 
