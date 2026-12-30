@@ -7,7 +7,8 @@ import puppeteer from "puppeteer";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const extensionPath = path.join(root, ".output", "chrome-mv3");
 const fixture = `<!doctype html>
-<html><head><title>CG Companion smoke test</title></head>
+<html><head><title>CG Companion smoke test</title>
+<style>html,body{background:rgb(250,0,200);min-height:1200px}</style></head>
 <body>
   <main>
     <h1>Browser integration fixture</h1>
@@ -202,8 +203,22 @@ try {
   });
   assert.ok(cropSize.width > 0 && cropSize.height > 0);
   assert.ok(cropSize.width < 1200 && cropSize.height < 900, "Selected crop should be smaller than the full viewport.");
+  const cropPixel = await regionPage.$eval("#preview", (node) => {
+    const image = node;
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not inspect the captured crop.");
+    context.drawImage(image, 0, 0);
+    const x = Math.floor(image.naturalWidth / 2);
+    const y = Math.floor(image.naturalHeight / 2);
+    return Array.from(context.getImageData(x, y, 1, 1).data);
+  });
+  assert.ok(cropPixel[0] > 80 && cropPixel[2] > 80,
+    "Cropped pixels should come from the magenta source webpage, not the extension capture page.");
   await page.waitForFunction(() => !document.getElementById("cg-companion-selection-overlay"));
-  console.log(`PASS: selected-region capture returns a cropped PNG (${cropSize.width}×${cropSize.height}).`);
+  console.log(`PASS: selected-region capture returns a source-page PNG (${cropSize.width}×${cropSize.height}); center pixel ${cropPixel.join(",")}.`);
 
   console.log("Chromium extension runtime smoke tests passed.");
 } finally {
