@@ -1046,6 +1046,7 @@ startDictationButton.addEventListener("click", async () => {
       let interimText = "";
       for (let index = event.resultIndex; index < event.results.length; index += 1) {
         const result = event.results[index];
+        if (!result) continue;
         const phrase = result[0]?.transcript?.trim();
         if (!phrase) continue;
         if (result.isFinal) finalText += (finalText && !finalText.endsWith(" ") ? " " : "") + phrase;
