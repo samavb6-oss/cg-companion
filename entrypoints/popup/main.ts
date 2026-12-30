@@ -559,7 +559,7 @@ attachButton.addEventListener("click", async () => {
             actionPreview.textContent = describeTarget(selectedElement) +
               "\n\nThe first click was blocked. Click Arm click, then click the highlighted target again to confirm.";
             if (isTextEntryTarget(selectedElement)) {
-              actionPreview.textContent += "\n\nYou can also enter text below, arm typing, then click this field again. Its contents will be replaced; the form will not be submitted.";
+              actionPreview.textContent += "\n\nYou can enter text below, arm typing, then click this field again. Its current value is not read; it will be replaced and the form will not be submitted.";
             }
             actionPreview.hidden = false;
             status.textContent = isTextEntryTarget(selectedElement)
@@ -588,7 +588,11 @@ attachButton.addEventListener("click", async () => {
           document.addEventListener("keydown", onEscape, true);
           document.documentElement.append(selectionOverlay);
           actionObserver = new MutationObserver(() => {
-            if (!host.isConnected) cancelTargetAction("CG Companion was removed; pending page action cancelled.");
+            if (!host.isConnected) {
+              cancelTargetAction("CG Companion was removed; pending page action cancelled.");
+            } else if (selectedElement && !selectedElement.isConnected) {
+              cancelTargetAction("The selected target disappeared; pending page action cancelled.");
+            }
           });
           actionObserver.observe(document.documentElement, { childList: true, subtree: true });
           cancelActionButton.disabled = false;
