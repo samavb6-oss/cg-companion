@@ -554,7 +554,20 @@ def main() -> None:
         restore_debug = driver.execute_script(
             "return document.documentElement.getAttribute('data-cg-companion-scroll-restore-debug')"
         )
-        print(f"DEBUG: {browser_name} scroll after region capture: {restored_region_scroll}; restore state: {restore_debug}")
+        extension_debug = driver.execute_script(
+            """
+            const status = document.querySelector("#status");
+            return {
+              original: status?.dataset.originalScroll ?? null,
+              result: status?.dataset.restoreScriptResult ?? null,
+              error: status?.dataset.restoreScriptError ?? null,
+            };
+            """
+        )
+        print(
+            f"DEBUG: {browser_name} scroll after region capture: {restored_region_scroll}; "
+            f"page restore state: {restore_debug}; extension state: {extension_debug}"
+        )
         if abs(restored_region_scroll - original_scroll_y) > 1:
             raise AssertionError(
                 f"{browser_name} selected-region capture changed page scroll: {restored_region_scroll}"
