@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -85,11 +86,22 @@ def main() -> None:
             options.binary_location = binary_path
         options.add_argument("-width=1280")
         options.add_argument("-height=900")
-        # Gecko 138+ requires this geckodriver flag for WebDriver's
-        # privileged chrome context, used only to resolve the temporary
-        # extension's moz-extension URL in this isolated CI session.
-        service = Service(service_args=["--allow-system-access"])
+        # Reuse Firefox's resolved GeckoDriver for Waterfox. Selenium Manager
+        # does not identify Waterfox's product version reliably, even though
+        # the same GeckoDriver works with its Gecko/WebDriver implementation.
+        geckodriver_path = os.environ.get("CG_GECKODRIVER_PATH")
+        service = Service(
+            executable_path=geckodriver_path,
+            service_args=["--allow-system-access"],
+        )
         driver = webdriver.Firefox(options=options, service=service)
+        resolved_driver_path = shutil.which(driver.service.path) or driver.service.path
+        if not Path(resolved_driver_path).is_file():
+            raise AssertionError(f"GeckoDriver executable not found: {resolved_driver_path}")
+        print(f"Using GeckoDriver: {resolved_driver_path}")
+        driver_path_file = os.environ.get("CG_GECKODRIVER_PATH_FILE")
+        if driver_path_file:
+            Path(driver_path_file).write_text(resolved_driver_path, encoding="utf-8")
         extension = driver.install_web_extension(str(EXTENSION_DIR), permanent=False)
         print(f"Installed temporary {browser_name} extension: {extension.id}")
 
