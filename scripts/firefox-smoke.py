@@ -203,6 +203,46 @@ def main() -> None:
             raise AssertionError(f"{browser_name} microphone recording was empty: {audio_size}")
         print(f"PASS: {browser_name} records microphone audio locally ({audio_size['type']}, {audio_size['size']} bytes).")
 
+        driver.execute_script(
+            """
+            class MockLocalRecognition {
+              constructor() { this.processLocally = false; }
+              start() {
+                window.__cgSpeechProcessLocally = this.processLocally;
+                this.onresult?.({
+                  resultIndex: 0,
+                  results: [{ isFinal: true, 0: { transcript: "local dictation verified" } }],
+                });
+              }
+              stop() { this.onend?.(); }
+            }
+            MockLocalRecognition.available = async options => {
+              window.__cgSpeechOptions = options;
+              return "available";
+            };
+            MockLocalRecognition.install = async () => true;
+            Object.defineProperty(window, "SpeechRecognition", {
+              configurable: true, value: MockLocalRecognition
+            });
+            """
+        )
+        driver.find_element(By.ID, "start-dictation").click()
+        wait.until(lambda d: "local dictation verified" in d.find_element(By.ID, "transcript-output").get_attribute("value"))
+        local_dictation = driver.execute_script(
+            """
+            return {
+              transcript: document.querySelector("#transcript-output")?.value || "",
+              requestedLocal: window.__cgSpeechOptions?.processLocally,
+              recognitionLocal: window.__cgSpeechProcessLocally,
+            };
+            """
+        )
+        if "local dictation verified" not in local_dictation["transcript"] or local_dictation["requestedLocal"] is not True or local_dictation["recognitionLocal"] is not True:
+            raise AssertionError(f"{browser_name} did not enforce on-device speech recognition: {local_dictation}")
+        driver.find_element(By.ID, "stop-dictation").click()
+        wait.until(lambda d: "Dictation stopped" in d.find_element(By.ID, "dictation-status").text)
+        print(f"PASS: {browser_name} enforces local-only dictation and stops cleanly (mocked recognition engine).")
+
         driver.find_element(By.ID, "attach").click()
         driver.switch_to.window(driver.window_handles[0])
         wait.until(lambda d: d.find_elements(By.ID, "cg-companion-root"))
