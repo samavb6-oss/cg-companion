@@ -450,6 +450,7 @@ try {
   // some Chromium forks do not surface that event for tabs opened by extensions.
   const pagesBeforeOpen = new Set(await browser.pages());
   const targetsBeforeOpen = new Set(browser.targets());
+  await page.bringToFront();
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
   const openedTab = await waitForNewPage(
