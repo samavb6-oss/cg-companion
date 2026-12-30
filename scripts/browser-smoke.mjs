@@ -257,6 +257,26 @@ try {
   await page.waitForFunction(() => !document.getElementById("cg-companion-selection-overlay"));
   console.log(`PASS: selected-region capture returns a source-page PNG (${cropSize.width}×${cropSize.height}); center pixel ${cropPixel.join(",")}.`);
 
+  await regionPage.click("#copy-screenshot");
+  await regionPage.waitForFunction(() => /Selected region copied as an image/.test(document.querySelector("#status")?.textContent || ""), { timeout: 10000 });
+  await page.bringToFront();
+  await page.waitForFunction(() => document.hasFocus());
+  const regionClipboardImage = await page.evaluate(async () => {
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      if (item.types.includes("image/png")) {
+        const blob = await item.getType("image/png");
+        return { type: blob.type, size: blob.size };
+      }
+    }
+    return null;
+  });
+  assert.ok(regionClipboardImage, "The system clipboard should contain the selected-region PNG.");
+  assert.equal(regionClipboardImage.type, "image/png");
+  assert.ok(regionClipboardImage.size > 0 && regionClipboardImage.size < clipboardImage.size,
+    "The selected-region PNG should be smaller than the full viewport PNG.");
+  console.log(`PASS: selected-region copy writes a PNG image to the clipboard (${regionClipboardImage.size} bytes).`);
+
   console.log("Chromium extension runtime smoke tests passed.");
 } finally {
   if (browser) await browser.close();
