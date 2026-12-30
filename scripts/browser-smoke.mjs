@@ -277,6 +277,16 @@ try {
     "The selected-region PNG should be smaller than the full viewport PNG.");
   console.log(`PASS: selected-region copy writes a PNG image to the clipboard (${regionClipboardImage.size} bytes).`);
 
+  // Clipboard readback focused the fixture and detached the previous action popup.
+  // Reopen it before invoking region capture again.
+  const cancelPopupTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
+    { timeout: 10000 },
+  );
+  await page.triggerExtensionAction(extension);
+  popup = await (await cancelPopupTargetPromise).asPage();
+  await popup.waitForSelector("#capture-region");
+
   // Verify Escape cancellation returns focus to the persistent capture page.
   const cancelTargetPromise = browser.waitForTarget(
     (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/region-capture.html`),
