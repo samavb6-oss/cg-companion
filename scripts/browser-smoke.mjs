@@ -533,18 +533,29 @@ try {
   console.log("Fixture focus verified immediately before URL click.");
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
-  const openedTab = await waitForNewPage(
-    browser,
-    pagesBeforeOpen,
-    targetsBeforeOpen,
-    previousBlankPages,
-    previousBlankTargets,
-    (url) => url.startsWith(fixtureOrigin),
+  // Some Vivaldi builds expose extension-opened tabs as page targets but
+  // do not provide a Puppeteer Page object for them. Wait for the exact new
+  // page target, then inspect its document through a target CDP session.
+  const openedTarget = await browser.waitForTarget(
+    (target) => target.type() === "page"
+      && (!targetsBeforeOpen.has(target) || previousBlankTargets.has(target))
+      && target.url() === fixtureUrl,
+    { timeout: 10000 },
   );
-  await openedTab.waitForFunction((expectedUrl) => location.href === expectedUrl, { timeout: 10000 }, fixtureUrl);
-  await openedTab.waitForSelector("#public-copy");
-  assert.equal(openedTab.url(), fixtureUrl);
-  await openedTab.close();
+  assert.equal(openedTarget.url(), fixtureUrl);
+  const openedSession = await openedTarget.createCDPSession();
+  try {
+    const openedDocument = await openedSession.send("Runtime.evaluate", {
+      expression: "({ href: location.href, hasPublicCopy: Boolean(document.querySelector('#public-copy')) })",
+      returnByValue: true,
+    });
+    assert.equal(openedDocument.result.value.href, fixtureUrl);
+    assert.equal(openedDocument.result.value.hasPublicCopy, true);
+  } finally {
+    await openedSession.detach();
+  }
+  const openedTab = await openedTarget.page();
+  if (openedTab && !openedTab.isClosed()) await openedTab.close();
   await page.bringToFront();
   console.log("PASS: URL navigation rejects unsafe schemes, hides query/fragment in preview, and opens the exact HTTP(S) URL in a new tab only after a click.");
 
