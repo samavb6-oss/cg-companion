@@ -213,6 +213,7 @@ attachButton.addEventListener("click", async () => {
         typeEntry.className = "type-entry";
         typeEntry.rows = 2;
         typeEntry.maxLength = 2000;
+        typeEntry.setAttribute("aria-label", "Text to enter into the selected field");
         typeEntry.placeholder = "Text to enter (replaces field contents; max 2,000 characters)";
         typeEntry.hidden = true;
         const armTypingButton = document.createElement("button");
@@ -665,6 +666,8 @@ attachButton.addEventListener("click", async () => {
               armClickButton.disabled = true;
               armTypingButton.disabled = true;
               cancelActionButton.disabled = true;
+              typeEntry.hidden = true;
+              typeEntry.value = "";
               actionPreview.textContent += "\n\nConfirmed. The page received your real click.";
               status.textContent = "Click confirmed. The page received the action.";
               actionObserver?.disconnect();
