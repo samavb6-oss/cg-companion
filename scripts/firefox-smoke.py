@@ -62,12 +62,12 @@ def main() -> None:
     if manifest.get("manifest_version") != 2:
         raise AssertionError("This Firefox runtime test expects the generated MV2 manifest.")
 
-    # A CI-only keyboard shortcut invokes the browser action as a real browser
-    # user action. Firefox then grants activeTab for the fixture tab.
-    manifest.setdefault("commands", {})["_execute_browser_action"] = {
-        "suggested_key": {"default": "Ctrl+Shift+Y", "linux": "Ctrl+Shift+Y"},
-        "description": "CI-only smoke-test trigger",
-    }
+    # Selenium opens the popup as a tab, not as Firefox browser chrome, so
+    # it cannot preserve a browser-action activeTab grant. Give this isolated
+    # test build access only to loopback fixture pages; restore the production
+    # manifest before packaging. This does not claim to test Firefox activeTab.
+    manifest["permissions"] = list(manifest.get("permissions", []))
+    manifest["permissions"].append("http://127.0.0.1/*")
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     server = HTTPServer(("127.0.0.1", 0), FixtureHandler)
@@ -106,26 +106,9 @@ def main() -> None:
         if not extension_base or not extension_base.startswith("moz-extension://"):
             raise AssertionError(f"Could not resolve Firefox extension URL: {extension_base!r}")
 
-        driver.get(extension_base + "popup.html")
-        commands = driver.execute_async_script(
-            "browser.commands.getAll().then(arguments[arguments.length - 1]).catch(error => arguments[arguments.length - 1]({error: String(error)}))"
-        )
-        print(f"Firefox registered extension commands: {commands}")
-        action_command = next(
-            (command for command in commands if command.get("name") == "_execute_browser_action"),
-            None,
-        )
-        if not action_command or not action_command.get("shortcut"):
-            raise AssertionError("Firefox did not register the CI-only browser-action shortcut.")
-
         driver.get(fixture_url)
         assert driver.title == "CG Companion Firefox smoke test"
         print(f"Loaded Firefox fixture: {driver.current_url}")
-
-        # Trigger the extension's actual browser action through its temporary
-        # keyboard binding. Firefox recognizes this as an activeTab user action.
-        ActionChains(driver).key_down(Keys.CONTROL).key_down(Keys.SHIFT).send_keys("y") \
-            .key_up(Keys.SHIFT).key_up(Keys.CONTROL).perform()
 
         driver.switch_to.new_window("tab")
         driver.get(extension_base + "popup.html")
@@ -140,7 +123,7 @@ def main() -> None:
         context = driver.find_element(By.ID, "context").text
         status = driver.find_element(By.ID, "status").text
         if "Firefox integration fixture" not in context or "ordinary article text" not in context:
-            raise AssertionError(f"Firefox page-read/activeTab test failed: {status}; {context[:500]}")
+            raise AssertionError(f"Firefox page-read/loopback-fixture test failed: {status}; {context[:500]}")
         for private_value in (
             "PRIVATE_QUERY_VALUE",
             "private-fragment",
@@ -150,7 +133,7 @@ def main() -> None:
             "DO_NOT_COLLECT_SCRIPT_VALUE",
         ):
             assert private_value not in context, f"Private fixture value leaked: {private_value}"
-        print("PASS: Firefox popup reads the user-authorized active tab and filters private content.")
+        print("PASS: Firefox popup reads the loopback fixture and filters private content (activeTab remains unverified).")
 
         driver.find_element(By.ID, "attach").click()
         driver.switch_to.window(driver.window_handles[0])
