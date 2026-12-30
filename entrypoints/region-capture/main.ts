@@ -217,7 +217,7 @@ async function captureFullPage(): Promise<void> {
       // Keep below browser capture API rate limits.
       await new Promise((resolve) => setTimeout(resolve, 600));
       stage = "capturing page tile " + (index + 1) + " of " + plan.tiles.length;
-      const data = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
+      const data = await captureSourceWindow(sourceTab.windowId);
       const image = await loadImage(data);
       if (Math.abs(image.naturalWidth / plan.viewportWidth - scale) > 0.02
         || Math.abs(image.naturalHeight - firstImage.naturalHeight) > 2) {
