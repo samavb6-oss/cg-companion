@@ -220,11 +220,11 @@ def main() -> None:
         wait.until(
             lambda d: "ordinary article text"
             in d.execute_script(
-                "return document.getElementById('cg-companion-root')?.shadowRoot?.querySelector('pre')?.textContent || ''"
+                "return document.getElementById('cg-companion-root')?.shadowRoot?.querySelector('#cg-page-output')?.textContent || ''"
             )
         )
         panel_text = driver.execute_script(
-            "return document.getElementById('cg-companion-root')?.shadowRoot?.querySelector('pre')?.textContent || ''"
+            "return document.getElementById('cg-companion-root')?.shadowRoot?.querySelector('#cg-page-output')?.textContent || ''"
         )
         assert "DO_NOT_COLLECT_INPUT_VALUE" not in panel_text
         assert "DO_NOT_COLLECT_EDITABLE_VALUE" not in panel_text
