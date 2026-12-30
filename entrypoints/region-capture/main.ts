@@ -117,6 +117,36 @@ async function run() {
     copyScreenshotButton.disabled = false;
     statusNode.textContent = "Selected region captured and cropped locally. Copy it to paste into ChatGPT when you are ready.";
   } finally {
+    // Install a one-shot restore before switching tabs. Gecko can reset the
+    // source page's scroll position as it becomes hidden; restore when it is
+    // visible again, rather than racing the browser's tab-activation lifecycle.
+    if (originalScroll) {
+      try {
+        await browser.scripting.executeScript({
+          target: { tabId: sourceTabId },
+          args: [originalScroll.x, originalScroll.y],
+          func: (left: number, top: number) => {
+            const restoreWhenVisible = () => {
+              if (document.visibilityState !== "visible") return;
+              document.removeEventListener("visibilitychange", restoreWhenVisible);
+              const root = document.documentElement;
+              const body = document.body;
+              const rootBehavior = root.style.scrollBehavior;
+              const bodyBehavior = body?.style.scrollBehavior ?? "";
+              root.style.scrollBehavior = "auto";
+              if (body) body.style.scrollBehavior = "auto";
+              window.scrollTo(left, top);
+              if (document.scrollingElement) document.scrollingElement.scrollTop = top;
+              root.style.scrollBehavior = rootBehavior;
+              if (body) body.style.scrollBehavior = bodyBehavior;
+            };
+            document.addEventListener("visibilitychange", restoreWhenVisible);
+          },
+        });
+      } catch {
+        // The source page may have been closed during capture.
+      }
+    }
     // Return focus to the persistent extension page after success, cancellation,
     // or capture failure so the user can see the result or retry instructions.
     if (captureTab?.id) {
@@ -124,31 +154,6 @@ async function run() {
         await browser.tabs.update(captureTab.id, { active: true });
       } catch {
         // The user may have closed the capture tab while selection was active.
-      }
-    }
-    // Restore after switching focus: Gecko can reset the source scroll position
-    // as the capture page becomes active, even after an earlier scroll restore.
-    if (originalScroll) {
-      try {
-        await browser.scripting.executeScript({
-          target: { tabId: sourceTabId },
-          args: [originalScroll.x, originalScroll.y],
-          func: (left: number, top: number) => {
-            const root = document.documentElement;
-            const body = document.body;
-            const rootBehavior = root.style.scrollBehavior;
-            const bodyBehavior = body?.style.scrollBehavior ?? "";
-            root.style.scrollBehavior = "auto";
-            if (body) body.style.scrollBehavior = "auto";
-            window.scrollTo(left, top);
-            if (document.scrollingElement) document.scrollingElement.scrollTop = top;
-            root.style.scrollBehavior = rootBehavior;
-            if (body) body.style.scrollBehavior = bodyBehavior;
-            return { x: window.scrollX, y: window.scrollY };
-          },
-        });
-      } catch {
-        // The source page may have been closed during capture.
       }
     }
   }
