@@ -157,7 +157,7 @@ try {
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     });
     const baselinePages = new Set(await browser.pages());
-    const baselineTargets = new Set(browser.targets());
+    const baselineTargets = new Set(browser.targets().filter((target) => target.type() === "page"));
     const baselineBlankPages = new Set(
       [...baselinePages].filter((candidate) => ["about:blank", "nullblank"].includes(candidate.url())),
     );
@@ -513,7 +513,7 @@ try {
   // Poll browser pages rather than relying only on CDP targetcreated events;
   // some Chromium forks do not surface that event for tabs opened by extensions.
   const pagesBeforeOpen = new Set(await browser.pages());
-  const targetsBeforeOpen = new Set(browser.targets());
+  const targetsBeforeOpen = new Set(browser.targets().filter((target) => target.type() === "page"));
   const previousBlankPages = new Set(
     [...pagesBeforeOpen].filter((candidate) => ["about:blank", "nullblank"].includes(candidate.url())),
   );
