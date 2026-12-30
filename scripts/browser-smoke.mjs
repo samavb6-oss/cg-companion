@@ -335,9 +335,13 @@ try {
     const rect = link.getBoundingClientRect();
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   });
-  const openedTabPromise = page.waitForEvent("popup", { timeout: 10000 });
+  const openedTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url() === fixtureUrl && target !== page.target(),
+    { timeout: 10000 },
+  );
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
-  const openedTab = await openedTabPromise;
+  const openedTarget = await openedTargetPromise;
+  const openedTab = await openedTarget.asPage();
   await openedTab.waitForSelector("#public-copy");
   assert.equal(openedTab.url(), fixtureUrl);
   await openedTab.close();
