@@ -53,7 +53,7 @@ These are automated runtime checks. Manual compatibility checks are still needed
 3. Add accessible visual labels and SVG text to page context. **Initial metadata extraction complete; pixel-based image/chart interpretation remains open.**
 4. Add browser-native voice input/output with explicit start/stop controls. **Native speech output and local microphone recording complete; speech-to-text remains open.**
 5. Prototype a safe handoff into the user's existing ChatGPT workflow without pretending an unsupported private API exists. **Manual, user-controlled PNG clipboard handoff implemented; automatic integration remains open.**
-6. Add permission-gated browser actions with confirmation before consequential operations. **Scroll controls, two-step click confirmation and confirmed text-field replacement complete; navigation and broader form workflows remain open.**
+6. Add permission-gated browser actions with confirmation before consequential operations. **Scroll controls, two-step click confirmation, confirmed text-field replacement, and validated HTTP(S) navigation complete; broader form workflows remain open. Navigation previews hide query/fragment values and open the exact destination in a new tab only after a user click.**
 7. Run automated and manual compatibility checks across the supported browser matrix. **Automated runtime checks pass in Chromium, Firefox and Waterfox; manual checks in the other Chromium-based browsers remain open.**
 
 ## Project status
