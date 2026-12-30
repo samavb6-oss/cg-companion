@@ -125,6 +125,10 @@ try {
   );
   browser = await puppeteer.launch({
     headless: false,
+    // Use the real browser window dimensions. Vivaldi’s extension screenshot API
+    // ignores Puppeteer’s emulated 800×600 viewport and captures the full window.
+    // Matching the page viewport to the native window keeps tile dimensions honest.
+    defaultViewport: null,
     enableExtensions: true,
     ...(executablePath ? { executablePath } : {}),
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
