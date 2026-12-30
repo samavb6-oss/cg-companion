@@ -167,7 +167,7 @@ attachButton.addEventListener("click", async () => {
         body.className = "body";
         const message = document.createElement("p");
         message.className = "message";
-        message.textContent = "Read this page or copy the text you select. Nothing is sent anywhere.";
+        message.textContent = "Read or copy page content. Page clicks require a second confirmation. Nothing is sent anywhere.";
         const actions = document.createElement("div");
         actions.className = "actions";
         const read = document.createElement("button");
@@ -194,16 +194,20 @@ attachButton.addEventListener("click", async () => {
         handsActions.className = "hands-actions";
         const selectTargetButton = document.createElement("button");
         selectTargetButton.type = "button";
+        selectTargetButton.id = "cg-select-target";
         selectTargetButton.textContent = "Select target";
         const armClickButton = document.createElement("button");
         armClickButton.type = "button";
+        armClickButton.id = "cg-arm-click";
         armClickButton.textContent = "Arm click";
         armClickButton.disabled = true;
         const cancelActionButton = document.createElement("button");
         cancelActionButton.type = "button";
+        cancelActionButton.id = "cg-cancel-action";
         cancelActionButton.textContent = "Cancel";
         cancelActionButton.disabled = true;
         const actionPreview = document.createElement("pre");
+        actionPreview.id = "cg-action-preview";
         actionPreview.className = "action-preview";
         actionPreview.hidden = true;
 
@@ -226,6 +230,7 @@ attachButton.addEventListener("click", async () => {
         let armedHandlers: {
           pointer: (event: PointerEvent | MouseEvent) => void;
           click: (event: MouseEvent) => void;
+          escape: (event: KeyboardEvent) => void;
         } | null = null;
         const savedOutlines = new Map<Element, { outline: string; outlineOffset: string }>();
 
@@ -264,7 +269,8 @@ attachButton.addEventListener("click", async () => {
             ? element.type
             : element.getAttribute("type") || "";
           const editable = element.matches("input, textarea, select, [contenteditable='true']") ||
-            Boolean(element.closest("[contenteditable='true']"));
+            Boolean(element.closest("[contenteditable='true']")) ||
+            Boolean(element.querySelector("input, textarea, select, [contenteditable='true']"));
           const label = element.getAttribute("aria-label") ||
             element.getAttribute("title") ||
             (editable
@@ -316,6 +322,7 @@ attachButton.addEventListener("click", async () => {
           document.removeEventListener("pointerdown", armedHandlers.pointer, true);
           document.removeEventListener("mousedown", armedHandlers.pointer, true);
           document.removeEventListener("click", armedHandlers.click, true);
+          document.removeEventListener("keydown", armedHandlers.escape, true);
           armedHandlers = null;
         };
 
@@ -487,6 +494,12 @@ attachButton.addEventListener("click", async () => {
             event.stopImmediatePropagation();
             status.textContent = "Only the highlighted target is armed. Click it again or Cancel.";
           };
+          const guardEscape = (event: KeyboardEvent) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            cancelTargetAction("Armed click cancelled. The page was not clicked.");
+          };
           const guardClick = (event: MouseEvent) => {
             if (event.target instanceof Node && host.contains(event.target)) return;
             if (isSelectedTarget(event.target)) {
@@ -505,10 +518,11 @@ attachButton.addEventListener("click", async () => {
             event.stopImmediatePropagation();
             status.textContent = "Only the highlighted target is armed. Click it again or Cancel.";
           };
-          armedHandlers = { pointer: guardPointer, click: guardClick };
+          armedHandlers = { pointer: guardPointer, click: guardClick, escape: guardEscape };
           document.addEventListener("pointerdown", guardPointer, true);
           document.addEventListener("mousedown", guardPointer, true);
           document.addEventListener("click", guardClick, true);
+          document.addEventListener("keydown", guardEscape, true);
         });
 
         cancelActionButton.addEventListener("click", () => {
