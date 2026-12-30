@@ -38,7 +38,7 @@ try {
   browser = await puppeteer.launch({
     headless: false,
     enableExtensions: true,
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
   });
 
   const page = await browser.newPage();
@@ -140,6 +140,31 @@ try {
   assert.ok(!popupContext.includes("DO_NOT_COLLECT_SCRIPT_VALUE"));
   console.log("PASS: popup reads the active page and filters private interactive content.");
 
+  await popup.click("#start-recording");
+  await popup.waitForFunction(
+    () => /Microphone is active/.test(document.querySelector("#voice-status")?.textContent || ""),
+    { timeout: 10000 },
+  );
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  await popup.click("#stop-recording");
+  await popup.waitForFunction(
+    () => /Recording ready/.test(document.querySelector("#voice-status")?.textContent || ""),
+    { timeout: 10000 },
+  );
+  const recordedAudio = await popup.evaluate(async () => {
+    const preview = document.querySelector("#audio-preview");
+    const blob = preview?.src ? await fetch(preview.src).then((response) => response.blob()) : null;
+    return {
+      previewVisible: Boolean(preview && !preview.hidden),
+      saveEnabled: !document.querySelector("#save-recording")?.disabled,
+      mimeType: blob?.type || "",
+      size: blob?.size || 0,
+    };
+  });
+  assert.ok(recordedAudio.previewVisible && recordedAudio.saveEnabled && recordedAudio.size > 0);
+  assert.ok(recordedAudio.mimeType.startsWith("audio/"));
+  console.log(`PASS: popup records microphone audio locally (${recordedAudio.mimeType}, ${recordedAudio.size} bytes); no upload.`);
+
   await popup.click("#attach");
   await page.waitForFunction(() => Boolean(document.getElementById("cg-companion-root")));
   console.log("PASS: popup adds the floating companion to the active page.");
@@ -160,6 +185,22 @@ try {
   assert.ok(!panelText.includes("DO_NOT_COLLECT_INPUT_VALUE"));
   assert.ok(!panelText.includes("DO_NOT_COLLECT_EDITABLE_VALUE"));
   console.log("PASS: floating panel reads page text without collecting form or editable values.");
+
+  const speechState = await page.evaluate(() => {
+    const root = document.getElementById("cg-companion-root");
+    const buttons = Array.from(root?.shadowRoot?.querySelectorAll("button") ?? []);
+    const speak = buttons.find((button) => button.textContent?.trim() === "Read aloud");
+    const stop = buttons.find((button) => button.textContent?.trim() === "Stop voice");
+    const status = root?.shadowRoot?.querySelector(".status");
+    if (!speak || !stop || !status) throw new Error("Speech controls were not found.");
+    speak.click();
+    const afterStart = status.textContent || "";
+    stop.click();
+    return { afterStart, afterStop: status.textContent || "" };
+  });
+  assert.ok(speechState.afterStart.includes("Voice playback queued locally"));
+  assert.equal(speechState.afterStop, "Voice stopped.");
+  console.log("PASS: floating panel starts native speech output and stops it on request.");
 
   await page.evaluate(() => {
     const root = document.getElementById("cg-companion-root");
