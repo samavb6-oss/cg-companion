@@ -522,7 +522,35 @@ def main() -> None:
             raise AssertionError(f"{browser_name} selected-region preview dimensions were incorrect: {region_dimensions}")
         if region_dimensions["width"] >= 1200 or region_dimensions["height"] >= 1000:
             raise AssertionError(f"{browser_name} selected-region preview unexpectedly contains most of the viewport: {region_dimensions}")
-        print(f"PASS: {browser_name} captures and crops a user-dragged selected region ({region_dimensions['width']}x{region_dimensions['height']}).")
+        region_pixel = driver.execute_script(
+            """
+            const image = document.querySelector("#preview");
+            const canvas = document.createElement("canvas");
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("Could not inspect the selected-region crop.");
+            context.drawImage(image, 0, 0);
+            return Array.from(context.getImageData(
+              Math.floor(image.naturalWidth / 2),
+              Math.floor(image.naturalHeight / 2),
+              1, 1
+            ).data);
+            """
+        )
+        if region_pixel[0] <= 180 or region_pixel[1] >= 80 or region_pixel[2] <= 120:
+            raise AssertionError(
+                f"{browser_name} selected-region crop did not contain source-page pixels: {region_pixel}"
+            )
+        restored_region_scroll = driver.execute_script("return window.scrollY")
+        if abs(restored_region_scroll - original_scroll_y) > 1:
+            raise AssertionError(
+                f"{browser_name} selected-region capture changed page scroll: {restored_region_scroll}"
+            )
+        print(
+            f"PASS: {browser_name} crops source-page pixels ({region_dimensions['width']}x"
+            f"{region_dimensions['height']}), center={region_pixel}, scrollY={restored_region_scroll}."
+        )
 
         print(f"{browser_name} extension runtime smoke tests passed.")
     finally:
