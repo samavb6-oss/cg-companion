@@ -98,7 +98,7 @@ attachButton.addEventListener("click", async () => {
         const style = document.createElement("style");
         style.textContent = `
           * { box-sizing: border-box; }
-          .panel { overflow: hidden; border: 1px solid #334155; border-radius: 16px; background: #101827; color: #f8fafc; box-shadow: 0 12px 40px rgba(0,0,0,.38); font: 14px/1.45 system-ui,sans-serif; }
+          .panel { max-height:80vh; overflow: hidden; border: 1px solid #334155; border-radius: 16px; background: #101827; color: #f8fafc; box-shadow: 0 12px 40px rgba(0,0,0,.38); font: 14px/1.45 system-ui,sans-serif; }
           .header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 14px; border-bottom:1px solid #263449; cursor:grab; user-select:none; }
           .header:active { cursor:grabbing; }
           .brand { font-weight:750; font-size:15px; letter-spacing:.01em; }
@@ -106,7 +106,7 @@ attachButton.addEventListener("click", async () => {
           button:hover { background:#334155; }
           button:focus-visible { outline:2px solid #60a5fa; outline-offset:2px; }
           .close { padding:4px 9px; }
-          .body { padding:12px 14px 14px; }
+          .body { max-height:calc(80vh - 52px); overflow-y:auto; padding:12px 14px 14px; overscroll-behavior:contain; }
           .message { margin:0 0 11px; color:#cbd5e1; }
           .actions { display:flex; flex-wrap:wrap; gap:7px; }
           .primary { background:#2563eb; border-color:#3b82f6; }
@@ -474,17 +474,7 @@ attachButton.addEventListener("click", async () => {
         };
 
         urlEntry.addEventListener("input", hideUrlPreview);
-        // Open only after the user's explicit click. Using the extension tabs
-        // API avoids popup-dismissal races with native target=_blank navigation.
-        openUrlLink.addEventListener("click", (event) => {
-          event.preventDefault();
-          const destination = openUrlLink.href;
-          if (!destination) return;
-          void browser.tabs.create({ url: destination }).catch(() => {
-            status.textContent = "Could not open the validated URL in a new tab.";
-          });
-        });
-
+        // Native anchor navigation preserves the user's trusted click gesture.
         previewUrlButton.addEventListener("click", () => {
           try {
             const url = new URL(urlEntry.value.trim());
