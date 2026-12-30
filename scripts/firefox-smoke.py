@@ -37,7 +37,9 @@ FIXTURE = """<!doctype html>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
     <button id="safe-action" type="button" onclick="window.fixtureActionCount = (window.fixtureActionCount || 0) + 1">Confirm click target</button>
     <button id="other-action" type="button" onclick="window.otherActionCount = (window.otherActionCount || 0) + 1">Other action</button>
-    <form><label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
+    <form id="type-form" onsubmit="window.typeFormSubmitted = (window.typeFormSubmitted || 0) + 1; return false;">
+      <label>Type target <input id="type-target" type="text" value="ORIGINAL" oninput="window.typeInputCount = (window.typeInputCount || 0) + 1"></label>
+      <label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
       <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
       <button type="button">Form action</button>
     </form>
@@ -281,6 +283,32 @@ def main() -> None:
         if "Click confirmed" not in action_status:
             raise AssertionError(f"{browser_name} click confirmation status was missing: {action_status}")
         print(f"PASS: {browser_name} blocks the first page click and permits the real click only after arming and a second click.")
+
+        panel_shadow.find_element(By.ID, "cg-select-target").click()
+        type_target = driver.find_element(By.ID, "type-target")
+        ActionChains(driver).move_to_element(type_target).click().perform()
+        wait.until(
+            lambda d: "Selected target: <input>"
+            in panel_shadow.find_element(By.ID, "cg-action-preview").text
+        )
+        if driver.execute_script("return document.getElementById('type-target').value") != "ORIGINAL":
+            raise AssertionError(f"{browser_name} first text-field click changed its value.")
+        if driver.execute_script("return window.typeInputCount || 0") != 0:
+            raise AssertionError(f"{browser_name} first text-field click was not blocked.")
+        panel_shadow.find_element(By.ID, "cg-type-text").send_keys("CG typed text")
+        if not panel_shadow.find_element(By.ID, "cg-arm-typing").is_enabled():
+            raise AssertionError(f"{browser_name} Arm typing stayed disabled for a text input.")
+        panel_shadow.find_element(By.ID, "cg-arm-typing").click()
+        ActionChains(driver).move_to_element(type_target).click().perform()
+        wait.until(lambda d: d.execute_script("return document.getElementById('type-target').value === 'CG typed text'"))
+        if driver.execute_script("return window.typeInputCount || 0") != 1:
+            raise AssertionError(f"{browser_name} text entry did not dispatch one input event.")
+        if driver.execute_script("return window.typeFormSubmitted || 0") != 0:
+            raise AssertionError(f"{browser_name} text entry unexpectedly submitted the form.")
+        typing_status = panel_shadow.find_element(By.CSS_SELECTOR, ".status").text
+        if "Text entered. The form was not submitted." not in typing_status:
+            raise AssertionError(f"{browser_name} text-entry status was missing: {typing_status}")
+        print(f"PASS: {browser_name} replaces the selected text field only after arming and a second click; form not submitted.")
 
         driver.execute_script(
             "document.getElementById('cg-companion-root')?.shadowRoot?.querySelector(\"button[aria-label='Close CG Companion']\")?.click()"
