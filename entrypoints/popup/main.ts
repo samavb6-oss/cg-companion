@@ -310,6 +310,7 @@ attachButton.addEventListener("click", async () => {
             Boolean(element.querySelector("input, textarea, select, [contenteditable='true']"));
           const label = element.getAttribute("aria-label") ||
             element.getAttribute("title") ||
+            element.getAttribute("placeholder") ||
             (editable
               ? "Editable or form control (value not read)"
               : (element.textContent || "").replace(/\s+/g, " ").trim().slice(0, 120)) ||
@@ -544,11 +545,20 @@ attachButton.addEventListener("click", async () => {
             cleanupSelectionOverlay();
             highlightElement(selectedElement);
             armClickButton.disabled = false;
+            typeEntry.hidden = !isTextEntryTarget(selectedElement);
+            armTypingButton.disabled = !isTextEntryTarget(selectedElement) || typeEntry.value.length === 0;
             cancelActionButton.disabled = false;
             actionPreview.textContent = describeTarget(selectedElement) +
               "\n\nThe first click was blocked. Click Arm click, then click the highlighted target again to confirm.";
+            if (isTextEntryTarget(selectedElement)) {
+              actionPreview.textContent += "\n\nYou can also enter text below, arm typing, then click this field again. Its contents will be replaced; the form will not be submitted.";
+            }
             actionPreview.hidden = false;
-            status.textContent = "Target selected. No page action has been triggered.";
+            status.textContent = isTextEntryTarget(selectedElement)
+              ? "Text field selected. Enter text below or arm a normal click."
+              : selectedElement instanceof HTMLInputElement && ["password", "file"].includes(selectedElement.type)
+                ? "Password and file fields are not supported for automatic typing."
+                : "Target selected. No page action has been triggered.";
           };
           const onEscape = (event: KeyboardEvent) => {
             if (event.key === "Escape") {
@@ -583,15 +593,19 @@ attachButton.addEventListener("click", async () => {
             return;
           }
           cleanupArmedClick();
+          armedMode = "click";
           armClickButton.disabled = true;
+          armTypingButton.disabled = true;
           status.textContent = "Armed. Click the highlighted target again to confirm; other page clicks are blocked.";
-          const isSelectedTarget = (target: EventTarget | null) =>
-            selectedElement !== null &&
-            target instanceof Node &&
-            (target === selectedElement || selectedElement.contains(target));
           const guardPointer = (event: PointerEvent | MouseEvent) => {
             if (event.target instanceof Node && host.contains(event.target)) return;
-            if (isSelectedTarget(event.target)) return;
+            if (isSelectedTarget(event.target)) {
+              if (armedMode === "type") {
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+              }
+              return;
+            }
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
@@ -606,7 +620,15 @@ attachButton.addEventListener("click", async () => {
             }
             if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") return;
             if (event.target instanceof Node && host.contains(event.target)) return;
-            if (isSelectedTarget(event.target)) return;
+            if (isSelectedTarget(event.target)) {
+              if (armedMode === "type") {
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                performTyping();
+              }
+              return;
+            }
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
@@ -615,6 +637,13 @@ attachButton.addEventListener("click", async () => {
           const guardClick = (event: MouseEvent) => {
             if (event.target instanceof Node && host.contains(event.target)) return;
             if (isSelectedTarget(event.target)) {
+              if (armedMode === "type") {
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                performTyping();
+                return;
+              }
               cleanupArmedClick();
               restoreOutline(selectedElement);
               selectedElement = null;
@@ -635,6 +664,22 @@ attachButton.addEventListener("click", async () => {
           document.addEventListener("mousedown", guardPointer, true);
           document.addEventListener("click", guardClick, true);
           document.addEventListener("keydown", guardEscape, true);
+        });
+
+        armTypingButton.addEventListener("click", () => {
+          if (!selectedElement || !selectedElement.isConnected || !isTextEntryTarget(selectedElement)) {
+            status.textContent = "Select a supported text field first.";
+            return;
+          }
+          if (typeEntry.value.length === 0) {
+            status.textContent = "Enter the text to replace the field contents.";
+            return;
+          }
+          cleanupArmedClick();
+          armedMode = "type";
+          armClickButton.disabled = true;
+          armTypingButton.disabled = true;
+          status.textContent = "Typing armed. Click the highlighted field again to replace its contents; the form will not be submitted.";
         });
 
         cancelActionButton.addEventListener("click", () => {
