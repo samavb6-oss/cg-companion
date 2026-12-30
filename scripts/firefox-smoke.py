@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Real Firefox runtime smoke test for the built CG Companion extension.
 
-The temporary keyboard command exists only in the generated CI manifest. It
-triggers the extension action so Firefox grants activeTab to the fixture tab;
-the original build manifest is restored before this script exits.
+WebDriver opens the extension popup in a tab, which cannot preserve the
+browser-action activeTab context. The generated CI manifest therefore adds
+only localhost fixture access for this runtime test. The original production
+manifest is restored before packaging, so no extra host access ships.
 """
 from __future__ import annotations
 
@@ -13,9 +14,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from selenium import webdriver
-from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.firefox.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 
