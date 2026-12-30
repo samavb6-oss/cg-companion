@@ -150,7 +150,7 @@ def main() -> None:
         driver.set_context(driver.CONTEXT_CONTENT)
         print(f"PASS: clicked the real {browser_name} toolbar action to grant activeTab.")
 
-        driver.switch_to.new_window("tab")
+        driver.switch_to.new_window("window")
         driver.get(extension_base + "popup.html")
         wait = WebDriverWait(driver, 12)
         wait.until(lambda d: d.find_element(By.ID, "read").is_displayed())
