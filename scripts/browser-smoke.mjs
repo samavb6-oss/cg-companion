@@ -8,8 +8,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const extensionPath = path.join(root, ".output", "chrome-mv3");
 const fixture = `<!doctype html>
 <html><head><title>CG Companion smoke test</title>
-<style>html,body{background:rgb(250,0,200);min-height:1200px}</style></head>
+<style>html,body{margin:0;background:linear-gradient(to bottom,rgb(250,0,200) 0 900px,rgb(0,180,0) 900px 1350px,rgb(0,0,250) 1350px 1800px);min-height:1800px}#capture-fixed-header{position:fixed;top:0;left:0;right:0;height:36px;background:rgb(255,0,0);z-index:99999}</style></head>
 <body>
+  <div id="capture-fixed-header">Fixed header should not appear in stitched capture</div>
   <main>
     <h1>Browser integration fixture</h1>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
@@ -532,6 +533,61 @@ try {
   assert.ok(regionClipboardImage.size > 0 && regionClipboardImage.size < clipboardImage.size,
     "The selected-region PNG should be smaller than the full viewport PNG.");
   console.log(`PASS: selected-region copy writes a PNG image to the clipboard (${regionClipboardImage.size} bytes).`);
+
+  // Verify full-page tile stitching, fixed-header suppression, and scroll restoration.
+  await page.evaluate(() => window.scrollTo(0, 123));
+  const originalScrollY = await page.evaluate(() => window.scrollY);
+  const fullPagePopupTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith("chrome-extension://" + extension.id + "/popup.html"),
+    { timeout: 10000 },
+  );
+  await page.bringToFront();
+  await page.triggerExtensionAction(extension);
+  const fullPagePopup = await (await fullPagePopupTargetPromise).asPage();
+  await fullPagePopup.waitForSelector("#capture-full-page");
+  const fullPageTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page"
+      && target.url().startsWith("chrome-extension://" + extension.id + "/region-capture.html")
+      && target.url().includes("mode=fullpage"),
+    { timeout: 10000 },
+  );
+  await fullPagePopup.click("#capture-full-page");
+  const fullPagePage = await (await fullPageTargetPromise).asPage();
+  await fullPagePage.waitForFunction(
+    () => /Full page captured locally/.test(document.querySelector("#status")?.textContent || ""),
+    { timeout: 20000 },
+  );
+  const fullPageResult = await fullPagePage.$eval("#preview", (node) => {
+    const image = node;
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not inspect the stitched full-page image.");
+    context.drawImage(image, 0, 0);
+    const x = Math.floor(image.naturalWidth / 2);
+    const scale = image.naturalHeight / 1800;
+    const sample = (cssY) => Array.from(context.getImageData(x, Math.round(cssY * scale), 1, 1).data);
+    return {
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      top: sample(10),
+      magenta: sample(200),
+      green: sample(1100),
+      blue: sample(1600),
+    };
+  });
+  assert.ok(fullPageResult.width > 0 && fullPageResult.height >= 1800);
+  assert.ok(fullPageResult.top[0] > 180 && fullPageResult.top[2] > 120,
+    "Fixed red header should be hidden in the stitched image: " + fullPageResult.top);
+  assert.ok(fullPageResult.magenta[0] > 180 && fullPageResult.magenta[2] > 120,
+    "Top page band was not stitched correctly: " + fullPageResult.magenta);
+  assert.ok(fullPageResult.green[1] > 120 && fullPageResult.green[0] < 80,
+    "Middle page band was not stitched correctly: " + fullPageResult.green);
+  assert.ok(fullPageResult.blue[2] > 120 && fullPageResult.blue[0] < 80,
+    "Bottom page band was not stitched correctly: " + fullPageResult.blue);
+  await page.waitForFunction((expected) => Math.abs(window.scrollY - expected) <= 1, {}, originalScrollY);
+  console.log("PASS: full-page capture stitched three colour bands (" + fullPageResult.width + "x" + fullPageResult.height + "), suppressed the fixed header, and restored scrollY=" + originalScrollY + ".");
 
   console.log("Chromium extension runtime smoke tests passed.");
 } finally {
