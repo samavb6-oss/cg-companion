@@ -249,8 +249,8 @@ readButton.addEventListener("click", async () => {
 
 captureButton.addEventListener("click", async () => {
   try {
-    await getActiveTab();
-    const image = await browser.tabs.captureVisibleTab(undefined, { format: "png" });
+    const tab = await getActiveTab();
+    const image = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
     previewNode.src = image;
     previewNode.hidden = false;
     contextNode.hidden = true;
