@@ -222,6 +222,10 @@ try {
   console.log("PASS: dictation enforces processLocally=true, renders transcript text and stops cleanly (mocked recognition engine).");
 
   await popup.click("#attach");
+  if (directPopupMode && !popup.isClosed()) {
+    await popup.close();
+    await page.bringToFront();
+  }
   await page.waitForFunction(() => Boolean(document.getElementById("cg-companion-root")));
   console.log("PASS: popup adds the floating companion to the active page.");
 
