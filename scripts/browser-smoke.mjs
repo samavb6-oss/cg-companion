@@ -576,8 +576,17 @@ try {
   await popup.click("#capture");
   await popup.waitForFunction(() => {
     const preview = document.querySelector("#preview");
-    return preview && !preview.hidden && preview.src.startsWith("data:image/png");
-  });
+    const status = document.querySelector("#status");
+    return (preview && !preview.hidden && preview.src.startsWith("data:image/png"))
+      || (status && status.textContent !== "Page access starts only when you choose an action.");
+  }, { timeout: 10000 });
+  const screenshotResult = await popup.evaluate(() => ({
+    previewReady: Boolean(document.querySelector("#preview")?.src.startsWith("data:image/png")),
+    status: document.querySelector("#status")?.textContent ?? "missing status",
+  }));
+  if (!screenshotResult.previewReady) {
+    throw new Error("Vivaldi screenshot capture did not produce a preview: " + screenshotResult.status);
+  }
   assert.equal(await popup.$eval("#copy-screenshot", (node) => node.disabled), false);
   console.log("PASS: popup captures the visible tab and displays a local PNG preview.");
 
