@@ -212,7 +212,8 @@ attachButton.addEventListener("click", async () => {
         typeEntry.id = "cg-type-text";
         typeEntry.className = "type-entry";
         typeEntry.rows = 2;
-        typeEntry.placeholder = "Text to enter (replaces the selected field contents)";
+        typeEntry.maxLength = 2000;
+        typeEntry.placeholder = "Text to enter (replaces field contents; max 2,000 characters)";
         typeEntry.hidden = true;
         const armTypingButton = document.createElement("button");
         armTypingButton.type = "button";
@@ -240,6 +241,7 @@ attachButton.addEventListener("click", async () => {
 
         let pageContext = "";
         let selectedElement: Element | null = null;
+        let armedMode: "click" | "type" | null = null;
         let selectionOverlay: HTMLDivElement | null = null;
         let hoveredElement: Element | null = null;
         let actionObserver: MutationObserver | null = null;
@@ -254,6 +256,20 @@ attachButton.addEventListener("click", async () => {
           escape: (event: KeyboardEvent) => void;
         } | null = null;
         const savedOutlines = new Map<Element, { outline: string; outlineOffset: string }>();
+
+        const isTextEntryTarget = (element: Element | null): element is HTMLInputElement | HTMLTextAreaElement => {
+          if (element instanceof HTMLTextAreaElement) return !element.disabled && !element.readOnly;
+          if (element instanceof HTMLInputElement) {
+            return ["text", "email", "search", "url", "tel", "number"].includes(element.type) &&
+              !element.disabled && !element.readOnly;
+          }
+          return false;
+        };
+
+        const isSelectedTarget = (target: EventTarget | null) =>
+          selectedElement !== null &&
+          target instanceof Node &&
+          (target === selectedElement || selectedElement.contains(target));
 
         const highlightElement = (element: Element) => {
           const style = (element as HTMLElement).style;
@@ -345,6 +361,7 @@ attachButton.addEventListener("click", async () => {
           document.removeEventListener("click", armedHandlers.click, true);
           document.removeEventListener("keydown", armedHandlers.escape, true);
           armedHandlers = null;
+          armedMode = null;
         };
 
         const cancelTargetAction = (message: string) => {
@@ -353,13 +370,60 @@ attachButton.addEventListener("click", async () => {
           restoreOutline(selectedElement);
           selectedElement = null;
           armClickButton.disabled = true;
+          armTypingButton.disabled = true;
           cancelActionButton.disabled = true;
+          typeEntry.hidden = true;
+          typeEntry.value = "";
           actionPreview.hidden = true;
           actionPreview.textContent = "";
           actionObserver?.disconnect();
           actionObserver = null;
           status.textContent = message;
         };
+        const performTyping = () => {
+          const target = selectedElement;
+          const text = typeEntry.value;
+          if (!target || !isTextEntryTarget(target) || text.length === 0) {
+            status.textContent = "Select a supported text field and enter text first.";
+            return;
+          }
+          try {
+            target.focus();
+            const prototype = target instanceof HTMLTextAreaElement
+              ? HTMLTextAreaElement.prototype
+              : HTMLInputElement.prototype;
+            const valueSetter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+            if (!valueSetter) throw new Error("This field cannot be updated safely.");
+            valueSetter.call(target, text);
+            target.dispatchEvent(new InputEvent("input", {
+              bubbles: true,
+              inputType: "insertText",
+              data: text,
+            }));
+            target.dispatchEvent(new Event("change", { bubbles: true }));
+            cleanupArmedClick();
+            restoreOutline(target);
+            selectedElement = null;
+            armClickButton.disabled = true;
+            armTypingButton.disabled = true;
+            cancelActionButton.disabled = true;
+            typeEntry.hidden = true;
+            typeEntry.value = "";
+            actionPreview.textContent += "\n\nText entered into the selected field. The form was not submitted.";
+            status.textContent = "Text entered. The form was not submitted.";
+            actionObserver?.disconnect();
+            actionObserver = null;
+          } catch (error) {
+            status.textContent = error instanceof Error
+              ? "Could not enter text: " + error.message
+              : "Could not enter text into the selected field.";
+          }
+        };
+
+        typeEntry.addEventListener("input", () => {
+          armTypingButton.disabled = !isTextEntryTarget(selectedElement) || typeEntry.value.length === 0;
+        });
+
         read.addEventListener("click", () => {
           const source = document.body;
           if (!source) {
