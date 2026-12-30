@@ -39,14 +39,14 @@ async function selectRegion(): Promise<SelectionRect | null> {
         left: number; top: number; width: number; height: number;
         viewportWidth: number; viewportHeight: number;
       } | null) => {
-        document.removeEventListener("keydown", onKey);
+        window.removeEventListener("keydown", onKey, true);
         host.remove();
         resolve(value);
       };
       const onKey = (event: KeyboardEvent) => {
         if (event.key === "Escape") cleanup(null);
       };
-      document.addEventListener("keydown", onKey);
+      window.addEventListener("keydown", onKey, true);
       veil.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         dragging = true;
