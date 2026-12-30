@@ -15,7 +15,9 @@ const fixture = `<!doctype html>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
     <button id="safe-action" type="button" onclick="window.fixtureActionCount = (window.fixtureActionCount || 0) + 1">Confirm click target</button>
     <button id="other-action" type="button" onclick="window.otherActionCount = (window.otherActionCount || 0) + 1">Other action</button>
-    <form><label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
+    <form id="type-form" onsubmit="window.typeFormSubmitted = (window.typeFormSubmitted || 0) + 1; return false;">
+      <label>Type target <input id="type-target" type="text" value="ORIGINAL" oninput="window.typeInputCount = (window.typeInputCount || 0) + 1"></label>
+      <label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
       <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
       <button type="button">Form action</button>
     </form>
@@ -246,6 +248,40 @@ try {
   );
   assert.ok(actionStatus.includes("Click confirmed"));
   console.log("PASS: first page click is blocked; the selected target receives a real click only after arming and a second click.");
+
+  await page.evaluate(() => {
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-select-target")?.click();
+  });
+  const typeTargetPoint = await page.$eval("#type-target", (element) => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+  await page.mouse.click(typeTargetPoint.x, typeTargetPoint.y);
+  await page.waitForFunction(() =>
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-action-preview")?.textContent?.includes("Selected target: <input>")
+  );
+  assert.equal(await page.$eval("#type-target", (element) => element.value), "ORIGINAL");
+  assert.equal(await page.evaluate(() => window.typeInputCount || 0), 0);
+  await page.evaluate(() => {
+    const root = document.getElementById("cg-companion-root");
+    const entry = root?.shadowRoot?.querySelector("#cg-type-text");
+    if (!entry) throw new Error("Text entry control was not found.");
+    entry.value = "CG typed text";
+    entry.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  assert.equal(await page.$eval("#cg-companion-root", (host) => host.shadowRoot.querySelector("#cg-arm-typing").disabled), false);
+  await page.evaluate(() => {
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-arm-typing")?.click();
+  });
+  await page.mouse.click(typeTargetPoint.x, typeTargetPoint.y);
+  await page.waitForFunction(() => document.querySelector("#type-target")?.value === "CG typed text");
+  assert.equal(await page.evaluate(() => window.typeInputCount || 0), 1);
+  assert.equal(await page.evaluate(() => window.typeFormSubmitted || 0), 0);
+  const typingStatus = await page.evaluate(() =>
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent || ""
+  );
+  assert.ok(typingStatus.includes("Text entered. The form was not submitted."));
+  console.log("PASS: selected text field is replaced only after arming and a second click; the form is not submitted.");
 
   await page.evaluate(() => {
     const root = document.getElementById("cg-companion-root");
