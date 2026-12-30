@@ -546,7 +546,25 @@ try {
   const openedSession = await openedTarget.createCDPSession();
   try {
     const openedDocument = await openedSession.send("Runtime.evaluate", {
-      expression: "({ href: location.href, hasPublicCopy: Boolean(document.querySelector('#public-copy')) })",
+      expression: `new Promise((resolve) => {
+        const check = () => {
+          if (document.querySelector("#public-copy")) {
+            observer?.disconnect();
+            resolve({ href: location.href, hasPublicCopy: true });
+          }
+        };
+        let observer;
+        if (document.documentElement) {
+          observer = new MutationObserver(check);
+          observer.observe(document.documentElement, { childList: true, subtree: true });
+        }
+        check();
+        setTimeout(() => {
+          observer?.disconnect();
+          resolve({ href: location.href, hasPublicCopy: false });
+        }, 5000);
+      })`,
+      awaitPromise: true,
       returnByValue: true,
     });
     assert.equal(openedDocument.result.value.href, fixtureUrl);
