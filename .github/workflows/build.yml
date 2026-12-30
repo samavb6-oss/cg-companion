@@ -117,7 +117,29 @@ jobs:
       - name: Test Firefox extension in a real browser
         run: xvfb-run -a python scripts/firefox-smoke.py
 
-      - name: Verify Firefox test-only manifest changes were removed
+      - name: Download Waterfox for runtime tests
+        run: |
+          set -euo pipefail
+          WATERFOX_VERSION="6.7.11"
+          WATERFOX_ARCHIVE="${RUNNER_TEMP}/waterfox-${WATERFOX_VERSION}.tar.bz2"
+          WATERFOX_DIR="${RUNNER_TEMP}/waterfox"
+          curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 --max-time 300 \
+            "https://cdn.waterfox.com/waterfox/releases/${WATERFOX_VERSION}/Linux_x86_64/waterfox-${WATERFOX_VERSION}.tar.bz2" \
+            --output "${WATERFOX_ARCHIVE}"
+          test "$(stat -c%s "${WATERFOX_ARCHIVE}")" -gt 100000000
+          mkdir -p "${WATERFOX_DIR}"
+          tar -xjf "${WATERFOX_ARCHIVE}" --strip-components=1 -C "${WATERFOX_DIR}"
+          test -x "${WATERFOX_DIR}/waterfox"
+          "${WATERFOX_DIR}/waterfox" --version | tee "${RUNNER_TEMP}/waterfox-version.txt"
+          grep -F "${WATERFOX_VERSION}" "${RUNNER_TEMP}/waterfox-version.txt"
+
+      - name: Test Waterfox extension in a real browser
+        env:
+          CG_BROWSER_NAME: Waterfox
+          CG_BROWSER_BINARY: ${{ runner.temp }}/waterfox/waterfox
+        run: timeout 180s xvfb-run -a python scripts/firefox-smoke.py
+
+      - name: Verify Firefox and Waterfox test-only manifest changes were removed
         run: |
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
