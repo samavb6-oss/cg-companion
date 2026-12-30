@@ -497,9 +497,10 @@ def main() -> None:
             )
         )
         viewport = driver.execute_script("return {width: window.innerWidth, height: window.innerHeight}")
-        body = driver.find_element(By.TAG_NAME, "body")
+        overlay = driver.find_element(By.ID, "cg-companion-selection-overlay")
+        veil = overlay.shadow_root.find_element(By.CSS_SELECTOR, ".veil")
         ActionChains(driver).move_to_element_with_offset(
-            body,
+            veil,
             100 - viewport["width"] // 2,
             100 - viewport["height"] // 2,
         ).click_and_hold().move_by_offset(240, 140).release().perform()
