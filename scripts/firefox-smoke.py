@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from selenium import webdriver
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.firefox.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
@@ -33,6 +34,7 @@ FIXTURE = """<!doctype html>
   <main>
     <h1>Gecko integration fixture</h1>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
+    <button id="safe-action" type="button" onclick="window.fixtureActionCount = (window.fixtureActionCount || 0) + 1">Confirm click target</button>
     <form><label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
       <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
       <button type="button">Form action</button>
@@ -241,6 +243,26 @@ def main() -> None:
         if "Voice playback queued locally" not in speech_state["afterStart"] or speech_state["afterStop"] != "Voice stopped.":
             raise AssertionError(f"{browser_name} native speech controls failed: {speech_state}")
         print(f"PASS: {browser_name} starts native speech output and stops it on request.")
+
+        panel_host = driver.find_element(By.ID, "cg-companion-root")
+        panel_shadow = panel_host.shadow_root
+        panel_shadow.find_element(By.ID, "cg-select-target").click()
+        safe_target = driver.find_element(By.ID, "safe-action")
+        ActionChains(driver).move_to_element(safe_target).click().perform()
+        wait.until(
+            lambda d: "Selected target: <button>"
+            in panel_shadow.find_element(By.ID, "cg-action-preview").text
+        )
+        first_click_count = driver.execute_script("return window.fixtureActionCount || 0")
+        if first_click_count != 0:
+            raise AssertionError(f"{browser_name} first click was not blocked: {first_click_count}")
+        panel_shadow.find_element(By.ID, "cg-arm-click").click()
+        ActionChains(driver).move_to_element(safe_target).click().perform()
+        wait.until(lambda d: d.execute_script("return window.fixtureActionCount === 1"))
+        action_status = panel_shadow.find_element(By.CSS_SELECTOR, ".status").text
+        if "Click confirmed" not in action_status:
+            raise AssertionError(f"{browser_name} click confirmation status was missing: {action_status}")
+        print(f"PASS: {browser_name} blocks the first page click and permits the real click only after arming and a second click.")
 
         driver.execute_script(
             "document.getElementById('cg-companion-root')?.shadowRoot?.querySelector(\"button[aria-label='Close CG Companion']\")?.click()"
