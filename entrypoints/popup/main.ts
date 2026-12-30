@@ -165,17 +165,17 @@ async function captureFullPage(tab: Awaited<ReturnType<typeof getActiveTab>>): P
     const firstData = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
     const firstImage = await loadImage(firstData);
     const scale = firstImage.naturalWidth / dimensions.viewportWidth;
-    if (!Number.isFinite(scale) || scale <= 0) throw new Error("The browser returned an invalid screenshot size.");
-    const effectiveViewportHeight = firstImage.naturalHeight / scale;
-    if (!Number.isFinite(effectiveViewportHeight) || effectiveViewportHeight <= 0) {
-      throw new Error("The browser returned an invalid screenshot height.");
+    const scaleY = firstImage.naturalHeight / dimensions.viewportHeight;
+    if (!Number.isFinite(scale) || scale <= 0 || !Number.isFinite(scaleY) || scaleY <= 0) {
+      throw new Error("The browser returned invalid screenshot dimensions.");
     }
     const plan = createFullPageCapturePlan({
       documentWidth: dimensions.documentWidth,
       documentHeight: dimensions.documentHeight,
       viewportWidth: dimensions.viewportWidth,
-      viewportHeight: effectiveViewportHeight,
+      viewportHeight: dimensions.viewportHeight,
       scale,
+      scaleY,
     });
 
     const canvas = document.createElement("canvas");
@@ -183,7 +183,13 @@ async function captureFullPage(tab: Awaited<ReturnType<typeof getActiveTab>>): P
     canvas.height = plan.outputHeight;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Could not create the local screenshot canvas.");
-    context.drawImage(firstImage, 0, 0, Math.min(firstImage.naturalWidth, canvas.width), Math.min(firstImage.naturalHeight, canvas.height));
+    const tileOutputWidth = Math.round(plan.viewportWidth * plan.scale);
+    const tileOutputHeight = Math.round(plan.viewportHeight * plan.scaleY);
+    const firstDrawWidth = Math.min(tileOutputWidth, canvas.width);
+    const firstDrawHeight = Math.min(tileOutputHeight, canvas.height);
+    const firstSourceWidth = firstImage.naturalWidth * firstDrawWidth / tileOutputWidth;
+    const firstSourceHeight = firstImage.naturalHeight * firstDrawHeight / tileOutputHeight;
+    context.drawImage(firstImage, 0, 0, firstSourceWidth, firstSourceHeight, 0, 0, firstDrawWidth, firstDrawHeight);
 
     for (let index = 1; index < plan.tiles.length; index += 1) {
       const tile = plan.tiles[index];
@@ -196,16 +202,18 @@ async function captureFullPage(tab: Awaited<ReturnType<typeof getActiveTab>>): P
       stage = "capturing page tile " + (index + 1) + " of " + plan.tiles.length;
       const data = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
       const image = await loadImage(data);
-      if (Math.abs(image.naturalWidth / plan.viewportWidth - scale) > 0.02
-        || Math.abs(image.naturalHeight - firstImage.naturalHeight) > 2) {
+      if (Math.abs(image.naturalWidth / plan.viewportWidth - plan.scale) > 0.02
+        || Math.abs(image.naturalHeight / plan.viewportHeight - plan.scaleY) > 0.02) {
         throw new Error("The browser screenshot dimensions changed during capture.");
       }
-      const destinationX = Math.round(tile.x * scale);
-      const destinationY = Math.round(tile.y * scale);
-      const drawWidth = Math.min(image.naturalWidth, canvas.width - destinationX);
-      const drawHeight = Math.min(image.naturalHeight, canvas.height - destinationY);
+      const destinationX = Math.round(tile.x * plan.scale);
+      const destinationY = Math.round(tile.y * plan.scaleY);
+      const drawWidth = Math.min(tileOutputWidth, canvas.width - destinationX);
+      const drawHeight = Math.min(tileOutputHeight, canvas.height - destinationY);
       if (drawWidth > 0 && drawHeight > 0) {
-        context.drawImage(image, 0, 0, drawWidth, drawHeight, destinationX, destinationY, drawWidth, drawHeight);
+        const sourceWidth = image.naturalWidth * drawWidth / tileOutputWidth;
+        const sourceHeight = image.naturalHeight * drawHeight / tileOutputHeight;
+        context.drawImage(image, 0, 0, sourceWidth, sourceHeight, destinationX, destinationY, drawWidth, drawHeight);
       }
       setStatus("Capturing page tiles locally… " + (index + 1) + "/" + plan.tiles.length);
     }
