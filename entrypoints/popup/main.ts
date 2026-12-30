@@ -119,6 +119,11 @@ attachButton.addEventListener("click", async () => {
           .hands-actions button { flex:1; min-width:82px; }
           .type-entry { display:block; width:100%; min-height:64px; margin:8px 0; padding:9px; resize:vertical; border:1px solid #475569; border-radius:9px; background:#0f172a; color:#f8fafc; font:inherit; font-size:12px; }
           .type-entry:focus-visible { outline:2px solid #60a5fa; outline-offset:2px; }
+          .navigation-label { margin:12px 0 6px; color:#cbd5e1; font-size:12px; font-weight:750; }
+          .navigation-actions { display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+          .url-entry { flex:1; min-width:170px; padding:9px; border:1px solid #475569; border-radius:9px; background:#0f172a; color:#f8fafc; font:inherit; font-size:12px; }
+          .url-open { display:inline-flex; align-items:center; justify-content:center; padding:9px 12px; border-radius:9px; background:#1d4ed8; color:#fff; font-weight:700; text-decoration:none; }
+          .url-preview { color:#bfdbfe; }
           .action-preview { border-color:#92400e; background:#1c1917; color:#fed7aa; }
         `;
 
@@ -229,6 +234,33 @@ attachButton.addEventListener("click", async () => {
         scrollTopButton.type = "button";
         scrollTopButton.id = "cg-scroll-top";
         scrollTopButton.textContent = "Top";
+        const navigationLabel = document.createElement("p");
+        navigationLabel.className = "navigation-label";
+        navigationLabel.textContent = "Navigate · HTTP(S) only; opens a new tab after confirmation";
+        const navigationActions = document.createElement("div");
+        navigationActions.className = "navigation-actions";
+        const urlEntry = document.createElement("input");
+        urlEntry.type = "url";
+        urlEntry.id = "cg-url-entry";
+        urlEntry.className = "url-entry";
+        urlEntry.maxLength = 2048;
+        urlEntry.setAttribute("aria-label", "HTTP or HTTPS URL to open in a new tab");
+        urlEntry.placeholder = "https://example.com";
+        const previewUrlButton = document.createElement("button");
+        previewUrlButton.type = "button";
+        previewUrlButton.id = "cg-preview-url";
+        previewUrlButton.textContent = "Preview URL";
+        const openUrlLink = document.createElement("a");
+        openUrlLink.id = "cg-open-url";
+        openUrlLink.className = "url-open";
+        openUrlLink.target = "_blank";
+        openUrlLink.rel = "noopener noreferrer";
+        openUrlLink.textContent = "Open in new tab";
+        openUrlLink.hidden = true;
+        const urlPreview = document.createElement("pre");
+        urlPreview.id = "cg-url-preview";
+        urlPreview.className = "url-preview";
+        urlPreview.hidden = true;
         const actionPreview = document.createElement("pre");
         actionPreview.id = "cg-action-preview";
         actionPreview.className = "action-preview";
@@ -431,6 +463,39 @@ attachButton.addEventListener("click", async () => {
 
         typeEntry.addEventListener("input", () => {
           armTypingButton.disabled = !isTextEntryTarget(selectedElement) || typeEntry.value.length === 0;
+        });
+
+        const hideUrlPreview = () => {
+          openUrlLink.hidden = true;
+          urlPreview.hidden = true;
+          openUrlLink.removeAttribute("href");
+          urlPreview.textContent = "";
+        };
+
+        urlEntry.addEventListener("input", hideUrlPreview);
+
+        previewUrlButton.addEventListener("click", () => {
+          try {
+            const url = new URL(urlEntry.value.trim());
+            if (url.protocol !== "http:" && url.protocol !== "https:") {
+              throw new Error("Only HTTP and HTTPS URLs are allowed.");
+            }
+            if (url.username || url.password) {
+              throw new Error("URLs containing embedded usernames or passwords are not allowed.");
+            }
+            openUrlLink.href = url.href;
+            urlPreview.textContent = "Destination: " + url.origin + url.pathname +
+              "\nQuery or fragment: " + (url.search || url.hash ? "present (retained in the link, hidden in this preview)" : "none") +
+              "\nNo page opens until you click Open in new tab.";
+            openUrlLink.hidden = false;
+            urlPreview.hidden = false;
+            status.textContent = "URL validated. Review the destination, then click Open in new tab.";
+          } catch (error) {
+            hideUrlPreview();
+            status.textContent = error instanceof Error
+              ? error.message
+              : "Enter a valid HTTP or HTTPS URL.";
+          }
         });
 
         read.addEventListener("click", () => {
@@ -711,7 +776,8 @@ attachButton.addEventListener("click", async () => {
 
         actions.append(read, copy, selection, speak, stopSpeech);
         handsActions.append(scrollDownButton, scrollTopButton, selectTargetButton, armClickButton, armTypingButton, cancelActionButton);
-        body.append(message, actions, handsLabel, handsActions, typeEntry, status, output, actionPreview);
+        navigationActions.append(urlEntry, previewUrlButton, openUrlLink);
+        body.append(message, actions, handsLabel, handsActions, typeEntry, navigationLabel, navigationActions, urlPreview, status, output, actionPreview);
         panel.append(header, body);
         shadow.append(style, panel);
         document.documentElement.append(host);
