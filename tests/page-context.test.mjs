@@ -77,7 +77,7 @@ test("includes accessible image and chart labels without exposing image URLs", (
     '<html><head><title>Visual report</title></head><body>',
     '<main><h1>Quarterly report</h1>',
     '<img alt="Revenue by quarter" src="https://images.example/chart.png?token=private">',
-    '<figure><svg role="img" aria-label="Operating margin trend"></svg><figcaption>Operating margin improved in Q4</figcaption></figure>',
+    '<figure><svg role="img" aria-label="Operating margin trend"><text>Q1 12% · Q2 15%</text></svg><figcaption>Operating margin improved in Q4</figcaption></figure>',
     '<canvas aria-label="Customer growth chart"></canvas>',
     '<div role="img" aria-label="Regional sales comparison"></div>',
     '<div aria-hidden="true"><img alt="Hidden private graphic"></div>',
@@ -91,7 +91,7 @@ test("includes accessible image and chart labels without exposing image URLs", (
     const result = collectPageContext();
     assert.match(result.text, /ACCESSIBLE VISUAL LABELS/);
     assert.match(result.text, /Image: Revenue by quarter/);
-    assert.match(result.text, /Figure: Operating margin improved in Q4/);
+    assert.match(result.text, /Figure: Operating margin improved in Q4/);\n    assert.match(result.text, /Chart text: Q1 12% · Q2 15%/);
     assert.match(result.text, /Canvas: Customer growth chart/);
     assert.match(result.text, /Visual: Regional sales comparison/);
     assert.equal(result.text.includes("Hidden private graphic"), false);
