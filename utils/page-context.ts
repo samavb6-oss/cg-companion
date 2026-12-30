@@ -31,7 +31,7 @@ export function collectPageContext() {
   };
 
   const visualNodes = source.querySelectorAll(
-    "img[alt], img[title], figure, svg[aria-label], svg title, [role='img'][aria-label], [role='figure'][aria-label], canvas[aria-label], canvas[title]"
+    "img[alt], img[title], figure, svg[aria-label], svg title, svg text, [role='img'][aria-label], [role='figure'][aria-label], canvas[aria-label], canvas[title]"
   );
   visualNodes.forEach((node) => {
     if (node.closest("[aria-hidden='true'], [hidden]")) return;
