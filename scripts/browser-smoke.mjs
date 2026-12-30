@@ -205,6 +205,17 @@ try {
 
   await page.evaluate(() => {
     const root = document.getElementById("cg-companion-root");
+    root?.shadowRoot?.querySelector("#cg-scroll-down")?.click();
+  });
+  await page.waitForFunction(() => window.scrollY > 0, { timeout: 5000 });
+  await page.evaluate(() => {
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-scroll-top")?.click();
+  });
+  await page.waitForFunction(() => window.scrollY === 0, { timeout: 5000 });
+  console.log("PASS: user-controlled scroll down and return-to-top actions work.");
+
+  await page.evaluate(() => {
+    const root = document.getElementById("cg-companion-root");
     root?.shadowRoot?.querySelector("#cg-select-target")?.click();
   });
   const safeActionPoint = await page.$eval("#safe-action", (element) => {
