@@ -474,10 +474,18 @@ attachButton.addEventListener("click", async () => {
             status.textContent = "Target selected. No page action has been triggered.";
           };
           const onEscape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              cancelTargetAction("Selection cancelled. The page was not clicked.");
+              return;
+            }
+            if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") return;
+            if (event.target instanceof Node && host.contains(event.target)) return;
             event.preventDefault();
             event.stopPropagation();
-            cancelTargetAction("Selection cancelled. The page was not clicked.");
+            event.stopImmediatePropagation();
+            status.textContent = "Keyboard activation is blocked while selecting. Click a target or press Escape.";
           };
           selectionHandlers = { pointermove: onPointerMove, click: onSelectClick, escape: onEscape };
           selectionOverlay.addEventListener("pointermove", onPointerMove, true);
@@ -513,10 +521,19 @@ attachButton.addEventListener("click", async () => {
             status.textContent = "Only the highlighted target is armed. Click it again or Cancel.";
           };
           const guardEscape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              cancelTargetAction("Armed click cancelled. The page was not clicked.");
+              return;
+            }
+            if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") return;
+            if (event.target instanceof Node && host.contains(event.target)) return;
+            if (isSelectedTarget(event.target)) return;
             event.preventDefault();
             event.stopPropagation();
-            cancelTargetAction("Armed click cancelled. The page was not clicked.");
+            event.stopImmediatePropagation();
+            status.textContent = "Only the highlighted target is armed. Click it again or Cancel.";
           };
           const guardClick = (event: MouseEvent) => {
             if (event.target instanceof Node && host.contains(event.target)) return;
