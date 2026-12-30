@@ -117,8 +117,17 @@ async function run() {
     copyScreenshotButton.disabled = false;
     statusNode.textContent = "Selected region captured and cropped locally. Copy it to paste into ChatGPT when you are ready.";
   } finally {
-    // Some Gecko builds reset the source page's scroll position after
-    // captureVisibleTab. Restore the exact position before returning focus.
+    // Return focus to the persistent extension page after success, cancellation,
+    // or capture failure so the user can see the result or retry instructions.
+    if (captureTab?.id) {
+      try {
+        await browser.tabs.update(captureTab.id, { active: true });
+      } catch {
+        // The user may have closed the capture tab while selection was active.
+      }
+    }
+    // Restore after switching focus: Gecko can reset the source scroll position
+    // as the capture page becomes active, even after an earlier scroll restore.
     if (originalScroll) {
       try {
         await browser.scripting.executeScript({
@@ -129,8 +138,6 @@ async function run() {
             const body = document.body;
             const rootBehavior = root.style.scrollBehavior;
             const bodyBehavior = body?.style.scrollBehavior ?? "";
-            // Override smooth-scroll CSS so restoration is complete before the
-            // extension switches focus back to its own capture page.
             root.style.scrollBehavior = "auto";
             if (body) body.style.scrollBehavior = "auto";
             window.scrollTo(left, top);
@@ -144,16 +151,6 @@ async function run() {
         // The source page may have been closed during capture.
       }
     }
-    // Return focus to the persistent extension page after success, cancellation,
-    // or capture failure so the user can see the result or retry instructions.
-    if (captureTab?.id) {
-      try {
-        await browser.tabs.update(captureTab.id, { active: true });
-      } catch {
-        // The user may have closed the capture tab while selection was active.
-      }
-    }
-  }
 }
 
 copyScreenshotButton.addEventListener("click", async () => {
