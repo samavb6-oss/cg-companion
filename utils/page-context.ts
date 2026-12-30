@@ -6,7 +6,7 @@
  */
 export function collectPageContext() {
   const source = document.body;
-  const safeUrl = `${location.origin}${location.pathname}`;
+  const safeUrl = \`\${location.origin}\${location.pathname}\`;
   if (!source) {
     return { title: document.title, url: safeUrl, text: "" };
   }
@@ -17,7 +17,7 @@ export function collectPageContext() {
   ).forEach((node) => node.remove());
 
   const text = (safeCopy.innerText || safeCopy.textContent || "")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 12000);
 
@@ -26,7 +26,7 @@ export function collectPageContext() {
   const visualLabels: string[] = [];
   const seenLabels = new Set<string>();
   const addLabel = (value: string | null | undefined) => {
-    const label = (value || "").replace(/\\s+/g, " ").trim().slice(0, 300);
+    const label = (value || "").replace(/\s+/g, " ").trim().slice(0, 300);
     if (!label || seenLabels.has(label) || visualLabels.length >= 40) return;
     seenLabels.add(label);
     visualLabels.push(label);
@@ -56,7 +56,7 @@ export function collectPageContext() {
   });
 
   const visualText = visualLabels.length
-    ? "\\n\\nACCESSIBLE VISUAL LABELS (not pixel analysis):\\n" + visualLabels.map((label) => "- " + label).join("\\n")
+    ? "\n\nACCESSIBLE VISUAL LABELS (not pixel analysis):\n" + visualLabels.map((label) => "- " + label).join("\n")
     : "";
 
   return { title: document.title, url: safeUrl, text: text + visualText };
