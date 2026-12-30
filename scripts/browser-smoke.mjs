@@ -57,7 +57,10 @@ async function waitForNewPage(browser, previousPages, previousTargets, matchesUr
     for (const candidate of await browser.pages()) {
       if (previousPages.has(candidate)) continue;
       const url = candidate.url();
-      if (matchesUrl(url)) return candidate;
+      // Vivaldi can expose a newly opened tab as about:blank before the
+      // requested URL commits. Return only a genuinely new page; the caller
+      // still verifies that it navigates to the exact expected URL.
+      if (matchesUrl(url) || url === "about:blank") return candidate;
     }
 
     // Some Chromium forks expose extension-opened tabs as CDP targets before
@@ -79,7 +82,7 @@ async function waitForNewPage(browser, previousPages, previousTargets, matchesUr
       if (previousTargets.has(target)) continue;
       let url = "";
       try { url = target.url(); } catch {}
-      if (!matchesUrl(url)) continue;
+      if (!matchesUrl(url) && url !== "about:blank") continue;
       const candidate = await target.page();
       if (candidate && !candidate.isClosed()) return candidate;
     }
