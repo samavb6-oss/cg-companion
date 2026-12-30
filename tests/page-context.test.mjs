@@ -30,7 +30,7 @@ test("collects article text while excluding interactive and editable content", (
     assert.equal(result.url, "https://example.test/article");
     assert.match(result.text, /Public headline/);
     assert.match(result.text, /Public article text/);
-    assert.equal(/\s{2,}/.test(result.text), false, "Whitespace should be normalized to single spaces.");
+    assert.equal(/\\s{2,}/.test(result.text), false, "Whitespace should be normalized to single spaces.");
     for (const privateText of [
       "private draft text",
       "private selection",
@@ -72,7 +72,7 @@ test("limits extracted page text to 12,000 characters", () => {
 
 
 
-test("includes accessible image and chart labels without exposing image URLs", () => {
+test("includes accessible image and visual labels without exposing image URLs", () => {
   const { document } = parseHTML([
     '<html><head><title>Visual report</title></head><body>',
     '<main><h1>Quarterly report</h1>',
@@ -92,7 +92,7 @@ test("includes accessible image and chart labels without exposing image URLs", (
     assert.match(result.text, /ACCESSIBLE VISUAL LABELS/);
     assert.match(result.text, /Image: Revenue by quarter/);
     assert.match(result.text, /Figure: Operating margin improved in Q4/);
-    assert.match(result.text, /Chart text: Q1 12% · Q2 15%/);
+    assert.match(result.text, /SVG text: Q1 12% · Q2 15%/);
     assert.match(result.text, /Canvas: Customer growth chart/);
     assert.match(result.text, /Visual: Regional sales comparison/);
     assert.equal(result.text.includes("Hidden private graphic"), false);
