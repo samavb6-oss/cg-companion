@@ -91,20 +91,33 @@ async function run() {
   const captureTab = await browser.tabs.getCurrent();
   const sourceTab = await browser.tabs.get(sourceTabId);
   if (typeof sourceTab.windowId !== "number") throw new Error("The source browser window could not be identified.");
-  statusNode.textContent = "Switching to the webpage. Drag to select a region; press Escape to cancel.";
-  await browser.tabs.update(sourceTabId, { active: true });
-  const selection = await selectRegion();
-  if (!selection) {
-    statusNode.textContent = "Region capture cancelled or selection was too small. You can close this tab and try again.";
-    return;
+
+  try {
+    statusNode.textContent = "Switching to the webpage. Drag to select a region; press Escape to cancel.";
+    await browser.tabs.update(sourceTabId, { active: true });
+    const selection = await selectRegion();
+    if (!selection) {
+      statusNode.textContent = "Region capture cancelled or selection was too small. You can try again from the extension popup.";
+      return;
+    }
+
+    statusNode.textContent = "Capturing the selected area locally…";
+    const screenshot = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
+    const cropped = await cropScreenshotToSelection(screenshot, selection);
+    previewNode.src = cropped;
+    previewNode.hidden = false;
+    statusNode.textContent = "Selected region captured and cropped locally. Nothing was sent to a server.";
+  } finally {
+    // Return focus to the persistent extension page after success, cancellation,
+    // or capture failure so the user can see the result or retry instructions.
+    if (captureTab?.id) {
+      try {
+        await browser.tabs.update(captureTab.id, { active: true });
+      } catch {
+        // The user may have closed the capture tab while selection was active.
+      }
+    }
   }
-  statusNode.textContent = "Capturing the selected area locally…";
-  const screenshot = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
-  const cropped = await cropScreenshotToSelection(screenshot, selection);
-  if (captureTab?.id) await browser.tabs.update(captureTab.id, { active: true });
-  previewNode.src = cropped;
-  previewNode.hidden = false;
-  statusNode.textContent = "Selected region captured and cropped locally. Nothing was sent to a server.";
 }
 
 run().catch((error: unknown) => {
