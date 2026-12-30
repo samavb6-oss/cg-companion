@@ -687,6 +687,30 @@ try {
     "The selected-region PNG should be smaller than the full viewport PNG.");
   console.log(`PASS: selected-region copy writes a PNG image to the clipboard (${regionClipboardImage.size} bytes).`);
 
+  // Compare Vivaldi's extension screenshot API with a direct Puppeteer/CDP viewport screenshot.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.bringToFront();
+  const directScreenshot = await page.screenshot({ type: "png", captureBeyondViewport: false });
+  const directScreenshotData = "data:image/png;base64," + directScreenshot.toString("base64");
+  const directScreenshotDiagnostics = await page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not inspect direct viewport screenshot.");
+    context.drawImage(image, 0, 0);
+    const x = Math.floor(canvas.width / 2);
+    return {
+      width: canvas.width, height: canvas.height,
+      viewport: { innerWidth, innerHeight, clientWidth: document.documentElement.clientWidth, clientHeight: document.documentElement.clientHeight, dpr: devicePixelRatio },
+      samples: [0.1, 0.25, 0.5, 0.75, 0.9].map((fraction) => Array.from(context.getImageData(x, Math.floor(canvas.height * fraction), 1, 1).data)),
+    };
+  }, directScreenshotData);
+  console.log("[CG direct viewport screenshot] " + JSON.stringify(directScreenshotDiagnostics));
+
   // Verify full-page tile stitching, fixed-header suppression, and scroll restoration.
   await page.evaluate(() => window.scrollTo(0, 123));
   const originalScrollY = await page.evaluate(() => window.scrollY);
