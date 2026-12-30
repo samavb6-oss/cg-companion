@@ -1,7 +1,8 @@
 /**
  * This function is intentionally self-contained because browser.scripting
  * serializes it and executes it in the active page's isolated world.
- * It returns readable page text only after excluding interactive/private UI.
+ * It returns readable page text and accessible visual labels only after
+ * excluding interactive/private UI. It does not inspect image pixels.
  */
 export function collectPageContext() {
   const source = document.body;
@@ -16,9 +17,47 @@ export function collectPageContext() {
   ).forEach((node) => node.remove());
 
   const text = (safeCopy.innerText || safeCopy.textContent || "")
-    .replace(/\s+/g, " ")
+    .replace(/\\s+/g, " ")
     .trim()
     .slice(0, 12000);
 
-  return { title: document.title, url: safeUrl, text };
+  // Read accessibility labels and captions for charts/images without fetching
+  // resources, reading pixel data, or exposing image URLs/query parameters.
+  const visualLabels: string[] = [];
+  const seenLabels = new Set<string>();
+  const addLabel = (value: string | null | undefined) => {
+    const label = (value || "").replace(/\\s+/g, " ").trim().slice(0, 300);
+    if (!label || seenLabels.has(label) || visualLabels.length >= 40) return;
+    seenLabels.add(label);
+    visualLabels.push(label);
+  };
+
+  const visualNodes = source.querySelectorAll(
+    "img[alt], img[title], figure, svg[aria-label], svg title, [role='img'][aria-label], [role='figure'][aria-label], canvas[aria-label], canvas[title]"
+  );
+  visualNodes.forEach((node) => {
+    if (node.closest("[aria-hidden='true'], [hidden]")) return;
+    const tag = node.tagName.toLowerCase();
+    if (tag === "figure") {
+      const caption = node.querySelector("figcaption");
+      if (caption) addLabel("Figure: " + (caption.textContent || ""));
+      return;
+    }
+    if (tag === "title" && node.closest("svg")) {
+      addLabel("SVG: " + (node.textContent || ""));
+      return;
+    }
+    const label = node.getAttribute("aria-label");
+    const alt = node.getAttribute("alt");
+    const title = node.getAttribute("title");
+    if (tag === "img") addLabel("Image: " + (alt || title || ""));
+    else if (tag === "canvas") addLabel("Canvas: " + (label || title || ""));
+    else addLabel("Visual: " + (label || title || ""));
+  });
+
+  const visualText = visualLabels.length
+    ? "\\n\\nACCESSIBLE VISUAL LABELS (not pixel analysis):\\n" + visualLabels.map((label) => "- " + label).join("\\n")
+    : "";
+
+  return { title: document.title, url: safeUrl, text: text + visualText };
 }
