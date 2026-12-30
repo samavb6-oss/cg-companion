@@ -24,20 +24,20 @@ Accessible visual labels are metadata supplied by the webpage, not computer visi
 ## Development
 Requires Node.js 20+ and npm.
 
-\`\`\`sh
+```sh
 npm install
 npm run dev
 npm run build
 npm run build:firefox
-\`\`\`
+```
 
-Build output is generated under \`.output/\`.
+Build output is generated under `.output/`.
 
 ## Permissions and privacy
-The first slice requests \`activeTab\` and \`scripting\`. The popup uses the active-tab grant from the user opening the extension; it does not request broad permanent host access. It does not request permanent access to every website, read password/payment fields, or send page content to a remote service. The Firefox build explicitly declares \`required: ["none"]\` for Mozilla's built-in data-collection consent system.
+The first slice requests `activeTab` and `scripting`. The popup uses the active-tab grant from the user opening the extension; it does not request broad permanent host access. It does not request permanent access to every website, read password/payment fields, or send page content to a remote service. The Firefox build explicitly declares `required: ["none"]` for Mozilla's built-in data-collection consent system.
 
 ## Automated validation
-The GitHub Actions workflow runs the dependency audit gate, TypeScript checks, Chromium and Firefox builds, manifest validation, Mozilla \`web-ext lint\` for Firefox, and ZIP packaging. High or critical npm audit findings fail the workflow. A successful run is required before treating either package as build-verified. Focused tests cover page-text privacy filters, editable-field exclusion, URL query/fragment redaction, credential removal, extraction limits, and accessible visual-label extraction. The real-Chromium smoke test exercises popup page reading, privacy filtering, floating-panel insertion/removal, visible-tab screenshot capture, and selected-region PNG cropping.
+The GitHub Actions workflow runs the dependency audit gate, TypeScript checks, Chromium and Firefox builds, manifest validation, Mozilla `web-ext lint` for Firefox, and ZIP packaging. High or critical npm audit findings fail the workflow. A successful run is required before treating either package as build-verified. Focused tests cover page-text privacy filters, editable-field exclusion, URL query/fragment redaction, credential removal, extraction limits, and accessible visual-label extraction. The real-Chromium smoke test exercises popup page reading, privacy filtering, floating-panel insertion/removal, visible-tab screenshot capture, and selected-region PNG cropping.
 
 Browser-specific runtime compatibility still requires testing in the actual target browsers.
 
