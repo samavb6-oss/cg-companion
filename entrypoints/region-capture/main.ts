@@ -320,7 +320,9 @@ copyScreenshotButton.addEventListener("click", async () => {
     const imageBlob = await response.blob();
     if (imageBlob.type !== "image/png") throw new Error("The selected image is not a PNG.");
     await navigator.clipboard.write([new ClipboardItem({ "image/png": imageBlob })]);
-    statusNode.textContent = params.get("mode") === "fullpage"\n      ? "Full-page image copied. Open ChatGPT and press Ctrl+V. Nothing was uploaded by CG Companion."\n      : "Selected region copied as an image. Open ChatGPT and press Ctrl+V. Nothing was uploaded by CG Companion.";
+    statusNode.textContent = params.get("mode") === "fullpage"
+      ? "Full-page image copied. Open ChatGPT and press Ctrl+V. Nothing was uploaded by CG Companion."
+      : "Selected region copied as an image. Open ChatGPT and press Ctrl+V. Nothing was uploaded by CG Companion.";
   } catch (error) {
     statusNode.textContent = error instanceof Error
       ? error.message + " You can still save the preview image and attach it manually."
