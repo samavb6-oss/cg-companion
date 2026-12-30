@@ -117,6 +117,8 @@ attachButton.addEventListener("click", async () => {
           .hands-label { margin:12px 0 6px; color:#cbd5e1; font-size:12px; font-weight:750; }
           .hands-actions { display:flex; flex-wrap:wrap; gap:7px; }
           .hands-actions button { flex:1; min-width:82px; }
+          .type-entry { display:block; width:100%; min-height:64px; margin:8px 0; padding:9px; resize:vertical; border:1px solid #475569; border-radius:9px; background:#0f172a; color:#f8fafc; font:inherit; font-size:12px; }
+          .type-entry:focus-visible { outline:2px solid #60a5fa; outline-offset:2px; }
           .action-preview { border-color:#92400e; background:#1c1917; color:#fed7aa; }
         `;
 
@@ -206,6 +208,17 @@ attachButton.addEventListener("click", async () => {
         cancelActionButton.id = "cg-cancel-action";
         cancelActionButton.textContent = "Cancel";
         cancelActionButton.disabled = true;
+        const typeEntry = document.createElement("textarea");
+        typeEntry.id = "cg-type-text";
+        typeEntry.className = "type-entry";
+        typeEntry.rows = 2;
+        typeEntry.placeholder = "Text to enter (replaces the selected field contents)";
+        typeEntry.hidden = true;
+        const armTypingButton = document.createElement("button");
+        armTypingButton.type = "button";
+        armTypingButton.id = "cg-arm-typing";
+        armTypingButton.textContent = "Arm typing";
+        armTypingButton.disabled = true;
         const scrollDownButton = document.createElement("button");
         scrollDownButton.type = "button";
         scrollDownButton.id = "cg-scroll-down";
@@ -565,8 +578,8 @@ attachButton.addEventListener("click", async () => {
         });
 
         actions.append(read, copy, selection, speak, stopSpeech);
-        handsActions.append(scrollDownButton, scrollTopButton, selectTargetButton, armClickButton, cancelActionButton);
-        body.append(message, actions, handsLabel, handsActions, status, output, actionPreview);
+        handsActions.append(scrollDownButton, scrollTopButton, selectTargetButton, armClickButton, armTypingButton, cancelActionButton);
+        body.append(message, actions, handsLabel, handsActions, typeEntry, status, output, actionPreview);
         panel.append(header, body);
         shadow.append(style, panel);
         document.documentElement.append(host);
