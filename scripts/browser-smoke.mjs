@@ -74,12 +74,14 @@ try {
       currentWindow: summarize(await chrome.tabs.query({ active: true, currentWindow: true })),
       lastFocusedWindow: summarize(await chrome.tabs.query({ active: true, lastFocusedWindow: true })),
       allWindows: summarize(await chrome.tabs.query({ active: true })),
+      allTabs: summarize(await chrome.tabs.query({})),
     };
   });
   console.log("Privacy-safe active-tab diagnostics:", JSON.stringify(tabDiagnostics));
   const permissionProbe = await popup.evaluate(async () => {
-    const [candidate] = await chrome.tabs.query({ active: true });
-    if (!candidate?.id) return { foundCandidate: false };
+    const candidates = await chrome.tabs.query({});
+    const candidate = candidates.find((tab) => tab.url && /^https?:/.test(tab.url));
+    if (!candidate?.id) return { foundCandidate: false, tabCount: candidates.length };
     try {
       const [result] = await chrome.scripting.executeScript({
         target: { tabId: candidate.id },
