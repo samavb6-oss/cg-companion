@@ -48,8 +48,6 @@ try {
   console.log(`Loaded and focused fixture page: ${page.url()}`);
   console.log("Fixture tab focus verified before invoking the extension.");
 
-  // Install after the fixture tab exists, matching Puppeteer's documented
-  // activeTab smoke-test sequence (navigate first, install, then trigger).
   const extension = await browser.installExtension(extensionPath);
   assert.ok(extension.id, "Chromium should install the unpacked extension.");
   console.log(`Installed ${extension.name} (${extension.id}); browser ${browser.version()}.`);
@@ -66,6 +64,7 @@ try {
   await popup.waitForSelector("#read");
   console.log("Popup UI is ready.");
   console.log(`Chromium version: ${await browser.version()}`);
+
   const tabDiagnostics = await popup.evaluate(async () => {
     const summarize = (tabs) => tabs.map((tab) => ({
       hasId: Boolean(tab.id),
@@ -83,6 +82,7 @@ try {
     };
   });
   console.log("Privacy-safe active-tab diagnostics:", JSON.stringify(tabDiagnostics));
+
   const permissionProbe = await popup.evaluate(async () => {
     const candidates = await chrome.tabs.query({});
     const ordered = [...candidates].sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
@@ -173,7 +173,29 @@ try {
     const preview = document.querySelector("#preview");
     return preview && !preview.hidden && preview.src.startsWith("data:image/png");
   });
+  assert.equal(await popup.$eval("#copy-screenshot", (node) => node.disabled), false);
   console.log("PASS: popup captures the visible tab and displays a local PNG preview.");
+
+  // Grant clipboard-read only to the localhost test fixture so the smoke test
+  // can verify the image written by the extension popup. Production requests
+  // clipboardWrite only; clipboardRead is not included in the extension.
+  await browser.defaultBrowserContext().overridePermissions(new URL(fixtureUrl).origin, ["clipboard-read"]);
+  await popup.click("#copy-screenshot");
+  await popup.waitForFunction(() => /Screenshot copied as an image/.test(document.querySelector("#status")?.textContent || ""), { timeout: 10000 });
+  const clipboardImage = await page.evaluate(async () => {
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      if (item.types.includes("image/png")) {
+        const blob = await item.getType("image/png");
+        return { type: blob.type, size: blob.size };
+      }
+    }
+    return null;
+  });
+  assert.ok(clipboardImage, "The system clipboard should contain a PNG image.");
+  assert.equal(clipboardImage.type, "image/png");
+  assert.ok(clipboardImage.size > 0);
+  console.log(`PASS: explicit screenshot-copy action writes a PNG image to the clipboard (${clipboardImage.size} bytes).`);
 
   const regionTargetPromise = browser.waitForTarget(
     (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/region-capture.html`),
