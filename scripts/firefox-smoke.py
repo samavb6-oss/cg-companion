@@ -9,6 +9,7 @@ before packaging; no additional host permission is added.
 from __future__ import annotations
 
 import json
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -77,7 +78,11 @@ def main() -> None:
 
     driver = None
     try:
+        browser_name = os.environ.get("CG_BROWSER_NAME", "Firefox")
+        binary_path = os.environ.get("CG_BROWSER_BINARY")
         options = webdriver.FirefoxOptions()
+        if binary_path:
+            options.binary_location = binary_path
         options.add_argument("-width=1280")
         options.add_argument("-height=900")
         # Firefox 138+ requires this geckodriver flag for WebDriver's
@@ -86,7 +91,7 @@ def main() -> None:
         service = Service(service_args=["--allow-system-access"])
         driver = webdriver.Firefox(options=options, service=service)
         extension = driver.install_web_extension(str(EXTENSION_DIR), permanent=False)
-        print(f"Installed temporary Firefox extension: {extension.id}")
+        print(f"Installed temporary {browser_name} extension: {extension.id}")
 
         driver.set_context(driver.CONTEXT_CHROME)
         extension_base = driver.execute_script(
@@ -105,7 +110,7 @@ def main() -> None:
 
         driver.get(fixture_url)
         assert driver.title == "CG Companion Firefox smoke test"
-        print(f"Loaded Firefox fixture: {driver.current_url}")
+        print(f"Loaded {browser_name} fixture: {driver.current_url}")
 
         # Click the actual Firefox toolbar button, not a synthetic keyboard
         # event or a test-only host permission. This is the activeTab gesture.
@@ -118,7 +123,7 @@ def main() -> None:
         )
         toolbar_button.click()
         driver.set_context(driver.CONTEXT_CONTENT)
-        print("PASS: clicked the real Firefox toolbar action to grant activeTab.")
+        print(f"PASS: clicked the real {browser_name} toolbar action to grant activeTab.")
 
         driver.switch_to.new_window("window")
         driver.get(extension_base + "popup.html")
@@ -133,7 +138,7 @@ def main() -> None:
         context = driver.find_element(By.ID, "context").text
         status = driver.find_element(By.ID, "status").text
         if "Firefox integration fixture" not in context or "ordinary article text" not in context:
-            raise AssertionError(f"Firefox page-read/activeTab test failed: {status}; {context[:500]}")
+            raise AssertionError(f"{browser_name} page-read/activeTab test failed: {status}; {context[:500]}")
         for private_value in (
             "PRIVATE_QUERY_VALUE",
             "private-fragment",
@@ -143,12 +148,12 @@ def main() -> None:
             "DO_NOT_COLLECT_SCRIPT_VALUE",
         ):
             assert private_value not in context, f"Private fixture value leaked: {private_value}"
-        print("PASS: Firefox popup reads the activeTab-authorized fixture and filters private content.")
+        print(f"PASS: {browser_name} popup reads the activeTab-authorized fixture and filters private content.")
 
         driver.find_element(By.ID, "attach").click()
         driver.switch_to.window(driver.window_handles[0])
         wait.until(lambda d: d.find_elements(By.ID, "cg-companion-root"))
-        print("PASS: Firefox injects the floating companion into the authorized page.")
+        print(f"PASS: {browser_name} injects the floating companion into the authorized page.")
 
         driver.execute_script(
             """
@@ -170,13 +175,13 @@ def main() -> None:
         )
         assert "DO_NOT_COLLECT_INPUT_VALUE" not in panel_text
         assert "DO_NOT_COLLECT_EDITABLE_VALUE" not in panel_text
-        print("PASS: Firefox floating panel reads page text without collecting private fields.")
+        print(f"PASS: {browser_name} floating panel reads page text without collecting private fields.")
 
         driver.execute_script(
             "document.getElementById('cg-companion-root')?.shadowRoot?.querySelector(\"button[aria-label='Close CG Companion']\")?.click()"
         )
         wait.until(lambda d: not d.find_elements(By.ID, "cg-companion-root"))
-        print("PASS: Firefox floating companion closes cleanly.")
+        print(f"PASS: {browser_name} floating companion closes cleanly.")
 
         driver.switch_to.window(driver.window_handles[-1])
         driver.find_element(By.ID, "capture").click()
@@ -201,9 +206,9 @@ def main() -> None:
             """
         )
         if screenshot_pixel[0] < 200 or screenshot_pixel[2] < 150:
-            raise AssertionError(f"Firefox screenshot did not come from the magenta fixture: {screenshot_pixel}")
-        print(f"PASS: Firefox captures the fixture window and displays a source-page PNG (center pixel {screenshot_pixel}).")
-        print("Firefox extension runtime smoke tests passed.")
+            raise AssertionError(f"{browser_name} screenshot did not come from the magenta fixture: {screenshot_pixel}")
+        print(f"PASS: {browser_name} captures the fixture window and displays a source-page PNG (center pixel {screenshot_pixel}).")
+        print(f"{browser_name} extension runtime smoke tests passed.")
     finally:
         if driver is not None:
             driver.quit()
