@@ -723,6 +723,7 @@ try {
       blue: sample(1600),
     };
   });
+  console.log("Full-page capture diagnostics: " + JSON.stringify(fullPageResult));
   assert.ok(fullPageResult.width > 0 && fullPageResult.height > 1500);
   assert.ok(fullPageResult.top[0] > 180 && fullPageResult.top[2] > 120,
     "Fixed red header should be hidden in the stitched image: " + fullPageResult.top);
