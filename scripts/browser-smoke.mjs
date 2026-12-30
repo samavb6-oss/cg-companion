@@ -553,10 +553,15 @@ try {
   );
   await fullPagePopup.click("#capture-full-page");
   const fullPagePage = await (await fullPageTargetPromise).asPage();
-  await fullPagePage.waitForFunction(
-    () => /Full page captured locally/.test(document.querySelector("#status")?.textContent || ""),
-    { timeout: 20000 },
-  );
+  try {
+    await fullPagePage.waitForFunction(
+      () => /Full page captured locally/.test(document.querySelector("#status")?.textContent || ""),
+      { timeout: 20000 },
+    );
+  } catch {
+    const status = await fullPagePage.$eval("#status", (node) => node.textContent || "");
+    throw new Error("Full-page capture did not finish. Status: " + status);
+  }
   const fullPageResult = await fullPagePage.$eval("#preview", (node) => {
     const image = node;
     const canvas = document.createElement("canvas");
