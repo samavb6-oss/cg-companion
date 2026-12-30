@@ -107,6 +107,13 @@ async function captureFullPage(tab: Awaited<ReturnType<typeof getActiveTab>>): P
         documentHeight: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0),
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
+        documentClientWidth: document.documentElement.clientWidth,
+        documentClientHeight: document.documentElement.clientHeight,
+        devicePixelRatio: window.devicePixelRatio,
+        outerWidth: window.outerWidth,
+        outerHeight: window.outerHeight,
+        visualViewportWidth: window.visualViewport?.width ?? null,
+        visualViewportHeight: window.visualViewport?.height ?? null,
         scrollX: window.scrollX,
         scrollY: window.scrollY,
       }),
@@ -114,6 +121,7 @@ async function captureFullPage(tab: Awaited<ReturnType<typeof getActiveTab>>): P
     const dimensions = measurement?.result;
     if (!dimensions) throw new Error("Could not measure the webpage.");
     originalScroll = { x: dimensions.scrollX, y: dimensions.scrollY };
+    console.info("[CG full-page viewport]", JSON.stringify(dimensions));
 
     stage = "temporarily hiding fixed and sticky page elements";
     await browser.scripting.executeScript({
