@@ -172,6 +172,10 @@ async function captureFullPage(): Promise<void> {
     const scale = firstImage.naturalWidth / dimensions.viewportWidth;
     if (!Number.isFinite(scale) || scale <= 0) throw new Error("The browser returned an invalid screenshot size.");
 
+    const effectiveViewportHeight = firstImage.naturalHeight / scale;
+    if (!Number.isFinite(effectiveViewportHeight) || effectiveViewportHeight <= 0) {
+      throw new Error("The browser returned an invalid screenshot height.");
+    }
     const { createFullPageCapturePlan } = await import("../../utils/full-page-capture");
     const plan = createFullPageCapturePlan({
       documentWidth: dimensions.documentWidth,
@@ -183,10 +187,6 @@ async function captureFullPage(): Promise<void> {
       viewportHeight: effectiveViewportHeight,
       scale,
     });
-    const effectiveViewportHeight = firstImage.naturalHeight / scale;
-    if (!Number.isFinite(effectiveViewportHeight) || effectiveViewportHeight <= 0) {
-      throw new Error("The browser returned an invalid screenshot height.");
-    }
 
     const canvas = document.createElement("canvas");
     canvas.width = plan.outputWidth;
