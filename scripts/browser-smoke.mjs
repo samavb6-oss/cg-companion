@@ -182,6 +182,11 @@ try {
   await browser.defaultBrowserContext().overridePermissions(new URL(fixtureUrl).origin, ["clipboard-read"]);
   await popup.click("#copy-screenshot");
   await popup.waitForFunction(() => /Screenshot copied as an image/.test(document.querySelector("#status")?.textContent || ""), { timeout: 10000 });
+  // Close the extension popup and refocus the fixture before reading the
+  // clipboard in the test page; Chromium requires the reader document to focus.
+  await popup.close();
+  await page.bringToFront();
+  await page.waitForFunction(() => document.hasFocus());
   const clipboardImage = await page.evaluate(async () => {
     const items = await navigator.clipboard.read();
     for (const item of items) {
