@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Real Firefox runtime smoke test for the built CG Companion extension.
 
-WebDriver opens the extension popup in a separate window. The generated CI
-manifest therefore adds temporary all-URLs access only inside the isolated
-GitHub Actions browser session, so the test can exercise captureVisibleTab
-against the fixture window. The original production manifest is restored
-before packaging; this test does not claim to verify Firefox activeTab.
+The test installs the extension temporarily, pins its toolbar action in the
+generated CI manifest, and clicks the real Firefox toolbar button. This grants
+activeTab to the fixture tab. The test-only toolbar placement is restored
+before packaging; no additional host permission is added.
 """
 from __future__ import annotations
 
@@ -63,11 +62,9 @@ def main() -> None:
     if manifest.get("manifest_version") != 2:
         raise AssertionError("This Firefox runtime test expects the generated MV2 manifest.")
 
-    # captureVisibleTab requires broader access when Selenium opens the
-    # extension popup outside browser chrome. This permission exists only in
-    # the temporary CI build and is removed before the ZIPs are packaged.
-    manifest["permissions"] = list(manifest.get("permissions", []))
-    manifest["permissions"].append("<all_urls>")
+    # Make the extension action visible on Firefox's toolbar so Selenium can
+    # click the real browser button in chrome context and grant activeTab.
+    manifest.setdefault("browser_action", {})["default_area"] = "navbar"
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     server = HTTPServer(("127.0.0.1", 0), FixtureHandler)
@@ -110,6 +107,19 @@ def main() -> None:
         assert driver.title == "CG Companion Firefox smoke test"
         print(f"Loaded Firefox fixture: {driver.current_url}")
 
+        # Click the actual Firefox toolbar button, not a synthetic keyboard
+        # event or a test-only host permission. This is the activeTab gesture.
+        driver.set_context(driver.CONTEXT_CHROME)
+        toolbar_button = WebDriverWait(driver, 12).until(
+            lambda d: d.find_element(
+                By.CSS_SELECTOR,
+                f'toolbarbutton.webextension-browser-action[data-extensionid="{extension.id}"]',
+            )
+        )
+        toolbar_button.click()
+        driver.set_context(driver.CONTEXT_CONTENT)
+        print("PASS: clicked the real Firefox toolbar action to grant activeTab.")
+
         driver.switch_to.new_window("window")
         driver.get(extension_base + "popup.html")
         wait = WebDriverWait(driver, 12)
@@ -123,7 +133,7 @@ def main() -> None:
         context = driver.find_element(By.ID, "context").text
         status = driver.find_element(By.ID, "status").text
         if "Firefox integration fixture" not in context or "ordinary article text" not in context:
-            raise AssertionError(f"Firefox page-read/loopback-fixture test failed: {status}; {context[:500]}")
+            raise AssertionError(f"Firefox page-read/activeTab test failed: {status}; {context[:500]}")
         for private_value in (
             "PRIVATE_QUERY_VALUE",
             "private-fragment",
@@ -133,7 +143,7 @@ def main() -> None:
             "DO_NOT_COLLECT_SCRIPT_VALUE",
         ):
             assert private_value not in context, f"Private fixture value leaked: {private_value}"
-        print("PASS: Firefox popup reads the loopback fixture and filters private content (activeTab remains unverified).")
+        print("PASS: Firefox popup reads the activeTab-authorized fixture and filters private content.")
 
         driver.find_element(By.ID, "attach").click()
         driver.switch_to.window(driver.window_handles[0])
