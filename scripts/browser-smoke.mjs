@@ -297,10 +297,9 @@ try {
   const cancelPage = await cancelTarget.asPage();
   await cancelPage.waitForSelector("#status");
   await page.waitForSelector("#cg-companion-selection-overlay");
-  await page.bringToFront();
-  await page.waitForFunction(() => document.hasFocus());
-  // Dispatch the same Escape keydown the source-page listener handles. This
-  // keeps the cancellation assertion deterministic across CI window managers.
+  // Dispatch Escape directly to the source document. The capture page's
+  // finally block may reclaim browser focus as soon as cancellation resolves,
+  // so requiring document.hasFocus() here introduces a window-manager race.
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", {
     key: "Escape",
     bubbles: true,
