@@ -124,7 +124,21 @@ async function run() {
         await browser.scripting.executeScript({
           target: { tabId: sourceTabId },
           args: [originalScroll.x, originalScroll.y],
-          func: (left: number, top: number) => window.scrollTo(left, top),
+          func: (left: number, top: number) => {
+            const root = document.documentElement;
+            const body = document.body;
+            const rootBehavior = root.style.scrollBehavior;
+            const bodyBehavior = body?.style.scrollBehavior ?? "";
+            // Override smooth-scroll CSS so restoration is complete before the
+            // extension switches focus back to its own capture page.
+            root.style.scrollBehavior = "auto";
+            if (body) body.style.scrollBehavior = "auto";
+            window.scrollTo(left, top);
+            if (document.scrollingElement) document.scrollingElement.scrollTop = top;
+            root.style.scrollBehavior = rootBehavior;
+            if (body) body.style.scrollBehavior = bodyBehavior;
+            return { x: window.scrollX, y: window.scrollY };
+          },
         });
       } catch {
         // The source page may have been closed during capture.
