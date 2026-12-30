@@ -12,7 +12,7 @@ The first vertical slice provides:
 - User-triggered extraction of visible page text.
 - User-triggered capture of the visible tab.
 - User-triggered selected-region capture, with a real-Chromium smoke test.
-- Accessible labels and captions from images, SVGs, figures, and labelled chart/canvas elements included in page context when present.
+- Accessible labels and captions from images, SVGs, figures, and labelled chart/canvas elements included in page context when present; SVG chart text labels are included where exposed by the page.
 - No background page collection and no transmission of page content to a server.
 
 Accessible visual labels are metadata supplied by the webpage, not computer vision or chart-data extraction. Screenshots are captured locally, but the extension does not yet interpret screenshot pixels. This is an early foundation, not a connected ChatGPT assistant yet; an approved, reliable assistant handoff is a separate milestone.
