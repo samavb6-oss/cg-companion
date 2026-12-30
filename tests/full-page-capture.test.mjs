@@ -46,3 +46,16 @@ test("rejects excessive tile counts and invalid dimensions", () => {
     viewportWidth: 1000, viewportHeight: 800, scale: 1,
   }), /documentWidth/);
 });
+
+
+test("supports independent horizontal and vertical screenshot scales", () => {
+  const plan = createFullPageCapturePlan({
+    documentWidth: 1200, documentHeight: 1800,
+    viewportWidth: 1200, viewportHeight: 900,
+    scale: 1, scaleY: 0.875,
+  });
+  assert.equal(plan.outputWidth, 1200);
+  assert.equal(plan.outputHeight, 1575);
+  assert.equal(plan.scaleY, 0.875);
+  assert.deepEqual(plan.tiles, [{ x: 0, y: 0 }, { x: 0, y: 900 }]);
+});
