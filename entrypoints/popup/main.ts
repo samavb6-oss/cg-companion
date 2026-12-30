@@ -15,10 +15,10 @@ const contextNode = document.querySelector<HTMLPreElement>("#context")!;
 const previewNode = document.querySelector<HTMLImageElement>("#preview")!;
 
 async function getActiveTab() {
-  const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
-  const candidates = activeTab?.id
-    ? [activeTab]
-    : await browser.tabs.query({});
+  // The popup can itself become the active tab/window after the action opens.
+  // Always inspect all tab IDs; do not assume the popup's active tab is the
+  // webpage on which the user invoked the extension.
+  const candidates = await browser.tabs.query({});
 
   // Chromium may withhold tab.url even when the extension has the temporary
   // activeTab grant. Probe candidate IDs using that grant instead of treating
