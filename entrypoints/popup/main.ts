@@ -473,6 +473,9 @@ attachButton.addEventListener("click", async () => {
         };
 
         urlEntry.addEventListener("input", hideUrlPreview);
+        openUrlLink.addEventListener("click", (event) => {
+          event.stopPropagation();
+        });
 
         previewUrlButton.addEventListener("click", () => {
           try {
