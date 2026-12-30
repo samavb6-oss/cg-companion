@@ -80,6 +80,25 @@ jobs:
       - name: Validate generated manifests
         run: npm run validate:build
 
+      - name: Verify least-privilege clipboard permissions
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import fs from "node:fs";
+          for (const path of [".output/chrome-mv3/manifest.json", ".output/firefox-mv2/manifest.json"]) {
+            const manifest = JSON.parse(fs.readFileSync(path, "utf8"));
+            const permissions = manifest.permissions ?? [];
+            for (const required of ["activeTab", "scripting", "clipboardWrite"]) {
+              assert.ok(permissions.includes(required), `${path} must request ${required}`);
+            }
+            for (const forbidden of ["clipboardRead", "tabs"]) {
+              assert.ok(!permissions.includes(forbidden), `${path} must not request ${forbidden}`);
+            }
+            assert.equal(manifest.host_permissions?.length ?? 0, 0, `${path} must not request permanent host access`);
+            console.log(`PASS: ${path} requests only the intended page and clipboard-write permissions.`);
+          }
+          NODE
+
       - name: Isolate Chromium activeTab permission behavior
         run: xvfb-run -a node scripts/active-tab-probe.mjs
 
