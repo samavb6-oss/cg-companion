@@ -7,13 +7,12 @@ const copyScreenshotButton = document.querySelector<HTMLButtonElement>("#copy-sc
 const params = new URLSearchParams(location.search);
 const sourceTabId = Number(params.get("tabId"));
 
-async function selectRegion(): Promise<SelectionRect | null> {
+type RegionSelection = SelectionRect & { scrollX: number; scrollY: number };
+
+async function selectRegion(): Promise<RegionSelection | null> {
   const results = await browser.scripting.executeScript({
     target: { tabId: sourceTabId },
-    func: async () => await new Promise<{
-      left: number; top: number; width: number; height: number;
-      viewportWidth: number; viewportHeight: number;
-    } | null>((resolve) => {
+    func: async () => await new Promise<RegionSelection | null>((resolve) => {
       if (document.getElementById("cg-companion-selection-overlay")) {
         resolve(null);
         return;
@@ -35,10 +34,7 @@ async function selectRegion(): Promise<SelectionRect | null> {
       let startX = 0;
       let startY = 0;
       let dragging = false;
-      const cleanup = (value: {
-        left: number; top: number; width: number; height: number;
-        viewportWidth: number; viewportHeight: number;
-      } | null) => {
+      const cleanup = (value: RegionSelection | null) => {
         window.removeEventListener("keydown", onKey, true);
         host.remove();
         resolve(value);
@@ -77,7 +73,13 @@ async function selectRegion(): Promise<SelectionRect | null> {
           cleanup(null);
           return;
         }
-        cleanup({ left, top, width, height, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight });
+        cleanup({
+          left, top, width, height,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          scrollX: window.scrollX,
+          scrollY: window.scrollY,
+        });
       });
       veil.addEventListener("pointercancel", () => cleanup(null));
     }),
@@ -98,16 +100,12 @@ async function run() {
   try {
     statusNode.textContent = "Switching to the webpage. Drag to select a region; press Escape to cancel.";
     await browser.tabs.update(sourceTabId, { active: true });
-    const [scrollState] = await browser.scripting.executeScript({
-      target: { tabId: sourceTabId },
-      func: () => ({ x: window.scrollX, y: window.scrollY }),
-    });
-    originalScroll = scrollState?.result ?? null;
     const selection = await selectRegion();
     if (!selection) {
       statusNode.textContent = "Region capture cancelled or selection was too small. You can try again from the extension popup.";
       return;
     }
+    originalScroll = { x: selection.scrollX, y: selection.scrollY };
 
     statusNode.textContent = "Capturing the selected area locally…";
     const screenshot = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
