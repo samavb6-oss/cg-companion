@@ -337,16 +337,22 @@ try {
   });
   console.log("PASS: URL preview hides query/fragment values and the validated link retains the exact destination.");
   const fixtureOrigin = new URL(fixtureUrl).origin;
-  const openedTargetPromise = browser.waitForTarget(
-    (target) => {
-      if (target.type() !== "page" || target === page.target()) return false;
-      const url = target.url();
-      // Match only the expected destination. A generic about:blank target can
-      // belong to an unrelated browser page and must not satisfy this wait.
-      return url === fixtureOrigin || url.startsWith(fixtureOrigin + "/");
-    },
-    { timeout: 10000 },
-  );
+  // Listen for a newly created page target before clicking. With rel=noopener,
+  // Chromium may initially report about:blank and provide no opener relationship;
+  // target URL predicates can miss the creation event or match an unrelated tab.
+  const openedTargetPromise = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      browser.off("targetcreated", onTargetCreated);
+      reject(new Error("Timed out waiting for the new tab created by the confirmed URL link."));
+    }, 10000);
+    const onTargetCreated = (target) => {
+      if (target.type() !== "page" || target === page.target()) return;
+      clearTimeout(timeout);
+      browser.off("targetcreated", onTargetCreated);
+      resolve(target);
+    };
+    browser.on("targetcreated", onTargetCreated);
+  });
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
   const openedTarget = await openedTargetPromise;
