@@ -2,6 +2,7 @@ import "./style.css";
 import { browser } from "wxt/browser";
 import { collectPageContext } from "../../utils/page-context";
 import { sanitizePageUrl } from "../../utils/safe-url";
+import { createOnDeviceSpeechOptions, isValidSpeechLanguageTag } from "../../utils/local-speech";
 
 const attachButton = document.querySelector<HTMLButtonElement>("#attach")!;
 const readButton = document.querySelector<HTMLButtonElement>("#read")!;
@@ -1005,7 +1006,7 @@ startDictationButton.addEventListener("click", async () => {
     dictationStatusNode.textContent = "On-device speech recognition is not supported here. No online fallback is used.";
     return;
   }
-  if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language)) {
+  if (!isValidSpeechLanguageTag(language)) {
     dictationStatusNode.textContent = "Enter a valid language tag, such as en-IN or en-US.";
     return;
   }
@@ -1017,7 +1018,7 @@ startDictationButton.addEventListener("click", async () => {
   startDictationButton.disabled = true;
   dictationStatusNode.textContent = "Checking on-device language availability…";
   try {
-    const options = { langs: [language], processLocally: true as const, quality: "dictation" as const };
+    const options = createOnDeviceSpeechOptions(language);
     const availability = await Recognition.available(options);
     if (availability === "unavailable") {
       dictationStatusNode.textContent = "On-device dictation for " + language + " is not available. No audio was sent anywhere.";
