@@ -80,17 +80,24 @@ try {
   console.log("Privacy-safe active-tab diagnostics:", JSON.stringify(tabDiagnostics));
   const permissionProbe = await popup.evaluate(async () => {
     const candidates = await chrome.tabs.query({});
-    const candidate = candidates.find((tab) => tab.url && /^https?:/.test(tab.url));
-    if (!candidate?.id) return { foundCandidate: false, tabCount: candidates.length };
-    try {
-      const [result] = await chrome.scripting.executeScript({
-        target: { tabId: candidate.id },
-        func: () => ({ protocol: location.protocol, isFixture: document.title === "CG Companion smoke test" }),
-      });
-      return { foundCandidate: true, injectionSucceeded: true, ...result.result };
-    } catch (error) {
-      return { foundCandidate: true, injectionSucceeded: false, errorName: error?.name || "unknown" };
+    const ordered = [...candidates].sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+    const attempts = [];
+    for (const candidate of ordered) {
+      if (!candidate.id || candidate.url?.startsWith(chrome.runtime.getURL(""))) continue;
+      try {
+        const [result] = await chrome.scripting.executeScript({
+          target: { tabId: candidate.id },
+          func: () => ({ protocol: location.protocol, isFixture: document.title === "CG Companion smoke test" }),
+        });
+        attempts.push({ injectionSucceeded: true, ...result.result });
+        if (result.result?.isFixture) {
+          return { tabCount: candidates.length, attempts };
+        }
+      } catch (error) {
+        attempts.push({ injectionSucceeded: false, errorName: error?.name || "unknown" });
+      }
     }
+    return { tabCount: candidates.length, attempts };
   });
   console.log("Privacy-safe active-tab permission probe:", JSON.stringify(permissionProbe));
 
