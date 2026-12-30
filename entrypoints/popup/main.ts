@@ -14,6 +14,17 @@ const urlNode = document.querySelector<HTMLElement>("#page-url")!;
 const statusNode = document.querySelector<HTMLElement>("#status")!;
 const contextNode = document.querySelector<HTMLPreElement>("#context")!;
 const previewNode = document.querySelector<HTMLImageElement>("#preview")!;
+const startRecordingButton = document.querySelector<HTMLButtonElement>("#start-recording")!;
+const stopRecordingButton = document.querySelector<HTMLButtonElement>("#stop-recording")!;
+const saveRecordingButton = document.querySelector<HTMLButtonElement>("#save-recording")!;
+const audioPreview = document.querySelector<HTMLAudioElement>("#audio-preview")!;
+const voiceStatusNode = document.querySelector<HTMLElement>("#voice-status")!;
+
+let audioStream: MediaStream | null = null;
+let audioRecorder: MediaRecorder | null = null;
+let recordingChunks: Blob[] = [];
+let recordingBlob: Blob | null = null;
+let recordingUrl: string | null = null;
 
 async function getActiveTab() {
   // The popup can itself become the active tab/window after the action opens.
@@ -292,6 +303,104 @@ regionButton.addEventListener("click", async () => {
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not open region capture.");
   }
+});
+
+if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+  startRecordingButton.disabled = true;
+  voiceStatusNode.textContent = "Local microphone recording is not supported in this browser.";
+}
+
+startRecordingButton.addEventListener("click", async () => {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    voiceStatusNode.textContent = "Local microphone recording is not supported in this browser.";
+    return;
+  }
+
+  try {
+    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recordingChunks = [];
+    recordingBlob = null;
+    saveRecordingButton.disabled = true;
+    audioPreview.hidden = true;
+    audioPreview.removeAttribute("src");
+    audioPreview.load();
+    if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+    recordingUrl = null;
+
+    const supportedMimeType = [
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/ogg;codecs=opus",
+      "audio/ogg",
+    ].find((mimeType) => MediaRecorder.isTypeSupported(mimeType));
+    audioRecorder = supportedMimeType
+      ? new MediaRecorder(audioStream, { mimeType: supportedMimeType })
+      : new MediaRecorder(audioStream);
+
+    audioRecorder.addEventListener("dataavailable", (event) => {
+      if (event.data.size > 0) recordingChunks.push(event.data);
+    });
+
+    audioRecorder.addEventListener("stop", () => {
+      const mimeType = audioRecorder?.mimeType || recordingChunks[0]?.type || "audio/webm";
+      recordingBlob = new Blob(recordingChunks, { type: mimeType });
+      recordingUrl = URL.createObjectURL(recordingBlob);
+      audioPreview.src = recordingUrl;
+      audioPreview.hidden = false;
+      saveRecordingButton.disabled = recordingBlob.size === 0;
+      voiceStatusNode.textContent = recordingBlob.size > 0
+        ? `Recording ready (${recordingBlob.size.toLocaleString()} bytes). Audio stays on this device.`
+        : "No audio data was captured.";
+      audioStream?.getTracks().forEach((track) => track.stop());
+      audioStream = null;
+      startRecordingButton.disabled = false;
+      stopRecordingButton.disabled = true;
+    });
+
+    audioRecorder.start(250);
+    startRecordingButton.disabled = true;
+    stopRecordingButton.disabled = false;
+    voiceStatusNode.textContent = "Microphone is active. Click Stop when finished.";
+  } catch (error) {
+    audioStream?.getTracks().forEach((track) => track.stop());
+    audioStream = null;
+    startRecordingButton.disabled = false;
+    stopRecordingButton.disabled = true;
+    const errorName = error instanceof DOMException ? error.name : "";
+    voiceStatusNode.textContent = errorName === "NotAllowedError" || errorName === "SecurityError"
+      ? "Microphone permission was denied. Check this extension's microphone permission in your browser."
+      : errorName === "NotFoundError"
+        ? "No microphone was found."
+        : error instanceof Error
+          ? error.message
+          : "Could not start microphone recording.";
+  }
+});
+
+stopRecordingButton.addEventListener("click", () => {
+  if (audioRecorder?.state !== "recording") return;
+  voiceStatusNode.textContent = "Finishing recording…";
+  audioRecorder.stop();
+});
+
+saveRecordingButton.addEventListener("click", () => {
+  if (!recordingBlob || !recordingUrl || recordingBlob.size === 0) {
+    voiceStatusNode.textContent = "Record some audio first.";
+    return;
+  }
+  const extension = recordingBlob.type.includes("ogg") ? "ogg" : "webm";
+  const anchor = document.createElement("a");
+  anchor.href = recordingUrl;
+  anchor.download = `cg-companion-recording-${new Date().toISOString().replace(/[:.]/g, "-")}.${extension}`;
+  anchor.click();
+  voiceStatusNode.textContent = "Audio saved locally. Attach the file to ChatGPT when you're ready.";
+});
+
+window.addEventListener("pagehide", () => {
+  if (audioRecorder?.state === "recording") audioRecorder.stop();
+  audioStream?.getTracks().forEach((track) => track.stop());
+  audioStream = null;
+  if (recordingUrl) URL.revokeObjectURL(recordingUrl);
 });
 
 getActiveTab().catch(() => {
