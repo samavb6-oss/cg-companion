@@ -206,6 +206,14 @@ attachButton.addEventListener("click", async () => {
         cancelActionButton.id = "cg-cancel-action";
         cancelActionButton.textContent = "Cancel";
         cancelActionButton.disabled = true;
+        const scrollDownButton = document.createElement("button");
+        scrollDownButton.type = "button";
+        scrollDownButton.id = "cg-scroll-down";
+        scrollDownButton.textContent = "Scroll down";
+        const scrollTopButton = document.createElement("button");
+        scrollTopButton.type = "button";
+        scrollTopButton.id = "cg-scroll-top";
+        scrollTopButton.textContent = "Top";
         const actionPreview = document.createElement("pre");
         actionPreview.id = "cg-action-preview";
         actionPreview.className = "action-preview";
@@ -423,6 +431,16 @@ attachButton.addEventListener("click", async () => {
           status.textContent = "Voice stopped.";
         });
 
+        scrollDownButton.addEventListener("click", () => {
+          window.scrollBy({ top: Math.max(300, window.innerHeight * 0.75), behavior: "smooth" });
+          status.textContent = "Scrolled down.";
+        });
+
+        scrollTopButton.addEventListener("click", () => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          status.textContent = "Scrolled to the top.";
+        });
+
         selectTargetButton.addEventListener("click", () => {
           cancelTargetAction("Previous target cleared.");
           selectionOverlay = document.createElement("div");
@@ -530,7 +548,7 @@ attachButton.addEventListener("click", async () => {
         });
 
         actions.append(read, copy, selection, speak, stopSpeech);
-        handsActions.append(selectTargetButton, armClickButton, cancelActionButton);
+        handsActions.append(scrollDownButton, scrollTopButton, selectTargetButton, armClickButton, cancelActionButton);
         body.append(message, actions, handsLabel, handsActions, status, output, actionPreview);
         panel.append(header, body);
         shadow.append(style, panel);
