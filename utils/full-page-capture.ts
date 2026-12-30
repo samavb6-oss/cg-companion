@@ -15,6 +15,7 @@ export type FullPageCapturePlan = {
   viewportWidth: number;
   viewportHeight: number;
   scale: number;
+  scaleY: number;
   outputWidth: number;
   outputHeight: number;
   tiles: CaptureTile[];
@@ -31,16 +32,18 @@ export function createFullPageCapturePlan(
     viewportWidth: number;
     viewportHeight: number;
     scale: number;
+    scaleY?: number;
   },
   limits: FullPageCaptureLimits = {},
 ): FullPageCapturePlan {
   const { documentWidth, documentHeight, viewportWidth, viewportHeight, scale } = dimensions;
+  const scaleY = dimensions.scaleY ?? scale;
   const maxCanvasDimension = limits.maxCanvasDimension ?? 8192;
   const maxPixels = limits.maxPixels ?? 24_000_000;
   const maxTiles = limits.maxTiles ?? 100;
 
   for (const [name, value] of Object.entries({
-    documentWidth, documentHeight, viewportWidth, viewportHeight, scale,
+    documentWidth, documentHeight, viewportWidth, viewportHeight, scale, scaleY,
     maxCanvasDimension, maxPixels, maxTiles,
   })) {
     if (!Number.isFinite(value) || value <= 0) {
@@ -49,7 +52,7 @@ export function createFullPageCapturePlan(
   }
 
   const outputWidth = Math.ceil(documentWidth * scale);
-  const outputHeight = Math.ceil(documentHeight * scale);
+  const outputHeight = Math.ceil(documentHeight * scaleY);
   if (outputWidth > maxCanvasDimension || outputHeight > maxCanvasDimension) {
     throw new Error(`This page is too large to capture safely (maximum dimension ${maxCanvasDimension}px).`);
   }
@@ -73,7 +76,7 @@ export function createFullPageCapturePlan(
 
   const tiles = ys.flatMap((y) => xs.map((x) => ({ x, y })));
   return {
-    documentWidth, documentHeight, viewportWidth, viewportHeight, scale,
+    documentWidth, documentHeight, viewportWidth, viewportHeight, scale, scaleY,
     outputWidth, outputHeight, tiles,
   };
 }
