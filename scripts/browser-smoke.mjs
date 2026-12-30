@@ -692,7 +692,7 @@ try {
   const originalScrollY = await page.evaluate(() => window.scrollY);
   await page.bringToFront();
   const fullPagePopup = await openExtensionPopup(browser, page, extension);
-  fullPagePopup.on("console", (message) => { if (message.text().includes("[CG full-page tile]")) console.log(message.text()); });
+  fullPagePopup.on("console", (message) => { if (message.text().includes("[CG full-page tile]") || message.text().includes("[CG full-page viewport]")) console.log(message.text()); });
   await fullPagePopup.waitForSelector("#capture-full-page");
   await fullPagePopup.click("#capture-full-page");
   try {
