@@ -106,6 +106,7 @@ async function run() {
       return;
     }
     originalScroll = { x: selection.scrollX, y: selection.scrollY };
+    statusNode.dataset.originalScroll = JSON.stringify(originalScroll);
 
     statusNode.textContent = "Capturing the selected area locally…";
     const screenshot = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
@@ -120,7 +121,7 @@ async function run() {
     // visible again, rather than racing the browser's tab-activation lifecycle.
     if (originalScroll) {
       try {
-        await browser.scripting.executeScript({
+        const [restoreResult] = await browser.scripting.executeScript({
           target: { tabId: sourceTabId },
           args: [originalScroll.x, originalScroll.y],
           func: (left: number, top: number) => {
@@ -149,10 +150,12 @@ async function run() {
               writeDebug();
             };
             document.addEventListener("visibilitychange", restoreWhenVisible);
+            return debug;
           },
         });
-      } catch {
-        // The source page may have been closed during capture.
+        statusNode.dataset.restoreScriptResult = JSON.stringify(restoreResult?.result ?? null);
+      } catch (error) {
+        statusNode.dataset.restoreScriptError = error instanceof Error ? error.message : String(error);
       }
     }
     // Return focus to the persistent extension page after success, cancellation,
