@@ -12,7 +12,7 @@ The first vertical slice provides:
 - User-triggered extraction of visible page text.
 - User-triggered capture of the visible tab.
 - User-triggered selected-region capture, with a real-Chromium smoke test.
-- A user-triggered PNG clipboard handoff for captured viewport screenshots, so the user can paste the image into ChatGPT.
+- User-triggered PNG clipboard handoff for both captured viewport screenshots and selected-region crops, so the user can paste either image into ChatGPT.
 - Accessible labels and captions from images, SVGs, figures, and labelled chart/canvas elements included in page context when present; SVG text labels are included where exposed by the page.
 - No background page collection and no transmission of page content or screenshots to a CG Companion server.
 
@@ -38,7 +38,7 @@ Build output is generated under `.output/`.
 The first slice requests `activeTab`, `scripting` and `clipboardWrite`. The popup uses the active-tab grant from the user opening the extension; it does not request broad permanent host access. Clipboard writing is used only after the user clicks the screenshot-copy button; the extension does not request clipboard-read access. It does not request permanent access to every website, read password/payment fields, or send page content or screenshots to a remote service. The Firefox build explicitly declares `required: ["none"]` for Mozilla's built-in data-collection consent system.
 
 ## Automated validation
-The GitHub Actions workflow runs the dependency audit gate, TypeScript checks, Chromium and Firefox builds, manifest validation, Mozilla `web-ext lint` for Firefox, and ZIP packaging. High or critical npm audit findings fail the workflow. A successful run is required before treating either package as build-verified. Focused tests cover page-text privacy filters, editable-field exclusion, URL query/fragment redaction, credential removal, extraction limits, and accessible visual-label extraction. The real-Chromium smoke test exercises popup page reading, privacy filtering, floating-panel insertion/removal, visible-tab screenshot capture, PNG clipboard handoff, and selected-region PNG cropping.
+The GitHub Actions workflow runs the dependency audit gate, TypeScript checks, Chromium and Firefox builds, manifest validation, Mozilla `web-ext lint` for Firefox, and ZIP packaging. High or critical npm audit findings fail the workflow. A successful run is required before treating either package as build-verified. Focused tests cover page-text privacy filters, editable-field exclusion, URL query/fragment redaction, credential removal, extraction limits, and accessible visual-label extraction. The real-Chromium smoke test exercises popup page reading, privacy filtering, floating-panel insertion/removal, visible-tab screenshot capture, viewport and selected-region PNG clipboard handoff, and selected-region PNG cropping.
 
 Browser-specific runtime compatibility still requires testing in the actual target browsers.
 
