@@ -8,7 +8,6 @@ the original build manifest is restored before this script exits.
 from __future__ import annotations
 
 import json
-import os
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -17,6 +16,7 @@ from selenium import webdriver
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
+from selenium.webdriver.firefox.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 
 
@@ -84,25 +84,40 @@ def main() -> None:
         options = webdriver.FirefoxOptions()
         options.add_argument("-width=1280")
         options.add_argument("-height=900")
-        driver = webdriver.Firefox(options=options)
+        # Firefox 138+ requires this geckodriver flag for WebDriver's
+        # privileged chrome context, used only to resolve the temporary
+        # extension's moz-extension URL in this isolated CI session.
+        service = Service(service_args=["--allow-system-access"])
+        driver = webdriver.Firefox(options=options, service=service)
         extension = driver.install_web_extension(str(EXTENSION_DIR), permanent=False)
-        extension_uuid = getattr(extension, "uuid", None)
-        if not extension_uuid:
-            raise AssertionError("GeckoDriver did not return the temporary extension UUID.")
         print(f"Installed temporary Firefox extension: {extension.id}")
+
+        driver.set_context(driver.CONTEXT_CHROME)
+        extension_base = driver.execute_script(
+            """
+            const { ExtensionParent } = ChromeUtils.importESModule(
+              "resource://gre/modules/ExtensionParent.sys.mjs"
+            );
+            const installed = ExtensionParent.GlobalManager.getExtension(arguments[0]);
+            return installed?.baseURI?.spec || null;
+            """,
+            extension.id,
+        )
+        driver.set_context(driver.CONTEXT_CONTENT)
+        if not extension_base or not extension_base.startswith("moz-extension://"):
+            raise AssertionError(f"Could not resolve Firefox extension URL: {extension_base!r}")
 
         driver.get(fixture_url)
         assert driver.title == "CG Companion Firefox smoke test"
         print(f"Loaded Firefox fixture: {driver.current_url}")
 
         # Trigger the extension's actual browser action through its temporary
-        # keyboard binding. This is a Firefox-recognized activeTab user action.
+        # keyboard binding. Firefox recognizes this as an activeTab user action.
         ActionChains(driver).key_down(Keys.ALT).key_down(Keys.SHIFT).send_keys("y") \
             .key_up(Keys.SHIFT).key_up(Keys.ALT).perform()
 
-        popup_url = f"moz-extension://{extension_uuid}/popup.html"
         driver.switch_to.new_window("tab")
-        driver.get(popup_url)
+        driver.get(extension_base + "popup.html")
         wait = WebDriverWait(driver, 12)
         wait.until(lambda d: d.find_element(By.ID, "read").is_displayed())
 
