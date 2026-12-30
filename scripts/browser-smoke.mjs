@@ -339,7 +339,19 @@ try {
     await popup.close();
     await page.bringToFront();
   }
-  await page.waitForFunction(() => Boolean(document.getElementById("cg-companion-root")));
+  try {
+    await page.waitForFunction(() => Boolean(document.getElementById("cg-companion-root")));
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      url: location.href,
+      title: document.title,
+      readyState: document.readyState,
+      rootPresent: Boolean(document.getElementById("cg-companion-root")),
+      bodyText: (document.body?.innerText || "").slice(0, 500),
+      activeElement: document.activeElement?.tagName || "",
+    }));
+    throw new Error(`Floating companion did not attach after popup action: ${JSON.stringify(diagnostic)}`, { cause: error });
+  }
   console.log("PASS: popup adds the floating companion to the active page.");
 
   await page.evaluate(() => {
