@@ -222,6 +222,7 @@ try {
   await page.focus("#other-action");
   await page.keyboard.press("Enter");
   assert.equal(await page.evaluate(() => window.otherActionCount || 0), 0);
+  console.log("PASS: Enter activation is blocked while target selection is active.");
   const safeActionPoint = await page.$eval("#safe-action", (element) => {
     const rect = element.getBoundingClientRect();
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
@@ -237,6 +238,7 @@ try {
   await page.focus("#other-action");
   await page.keyboard.press("Enter");
   assert.equal(await page.evaluate(() => window.otherActionCount || 0), 0);
+  console.log("PASS: Enter activation of other page controls is blocked while click is armed.");
   await page.mouse.click(safeActionPoint.x, safeActionPoint.y);
   await page.waitForFunction(() => window.fixtureActionCount === 1);
   const actionStatus = await page.evaluate(() =>
