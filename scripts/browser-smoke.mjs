@@ -158,9 +158,21 @@ try {
     });
     const baselinePages = new Set(await browser.pages());
     const baselineTargets = new Set(browser.targets());
+    const baselineBlankPages = new Set(
+      [...baselinePages].filter((candidate) => ["about:blank", "nullblank"].includes(candidate.url())),
+    );
+    const baselineBlankTargets = new Set(
+      [...baselineTargets].filter((target) => {
+        if (target.type() !== "page") return false;
+        let url = "";
+        try { url = target.url(); } catch {}
+        return url === "about:blank" || url === "nullblank";
+      }),
+    );
     await page.mouse.click(baselinePoint.x, baselinePoint.y);
     const baselineTab = await waitForNewPage(
-      browser, baselinePages, baselineTargets, (url) => url.startsWith(new URL(baselineUrl).origin),
+      browser, baselinePages, baselineTargets, baselineBlankPages, baselineBlankTargets,
+      (url) => url.startsWith(new URL(baselineUrl).origin),
     );
     await baselineTab.waitForFunction((expected) => location.href === expected, { timeout: 10000 }, baselineUrl);
     assert.equal(baselineTab.url(), baselineUrl);
