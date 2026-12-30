@@ -151,6 +151,7 @@ async function run() {
         // The source page may have been closed during capture.
       }
     }
+  }
 }
 
 copyScreenshotButton.addEventListener("click", async () => {
