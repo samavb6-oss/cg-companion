@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Real Firefox runtime smoke test for the built CG Companion extension.
 
-WebDriver opens the extension popup in a tab, which cannot preserve the
-browser-action activeTab context. The generated CI manifest therefore adds
-only localhost fixture access for this runtime test. The original production
-manifest is restored before packaging, so no extra host access ships.
+WebDriver opens the extension popup in a separate window. The generated CI
+manifest therefore adds temporary all-URLs access only inside the isolated
+GitHub Actions browser session, so the test can exercise captureVisibleTab
+against the fixture window. The original production manifest is restored
+before packaging; this test does not claim to verify Firefox activeTab.
 """
 from __future__ import annotations
 
@@ -62,12 +63,11 @@ def main() -> None:
     if manifest.get("manifest_version") != 2:
         raise AssertionError("This Firefox runtime test expects the generated MV2 manifest.")
 
-    # Selenium opens the popup as a tab, not as Firefox browser chrome, so
-    # it cannot preserve a browser-action activeTab grant. Give this isolated
-    # test build access only to loopback fixture pages; restore the production
-    # manifest before packaging. This does not claim to test Firefox activeTab.
+    # captureVisibleTab requires broader access when Selenium opens the
+    # extension popup outside browser chrome. This permission exists only in
+    # the temporary CI build and is removed before the ZIPs are packaged.
     manifest["permissions"] = list(manifest.get("permissions", []))
-    manifest["permissions"].append("http://127.0.0.1/*")
+    manifest["permissions"].append("<all_urls>")
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     server = HTTPServer(("127.0.0.1", 0), FixtureHandler)
@@ -110,7 +110,7 @@ def main() -> None:
         assert driver.title == "CG Companion Firefox smoke test"
         print(f"Loaded Firefox fixture: {driver.current_url}")
 
-        driver.switch_to.new_window("tab")
+        driver.switch_to.new_window("window")
         driver.get(extension_base + "popup.html")
         wait = WebDriverWait(driver, 12)
         wait.until(lambda d: d.find_element(By.ID, "read").is_displayed())
@@ -172,9 +172,27 @@ def main() -> None:
         driver.find_element(By.ID, "capture").click()
         wait.until(
             lambda d: d.find_element(By.ID, "preview").is_displayed()
-            and d.find_element(By.ID, "preview").get_attribute("src").startswith("data:image/png")
+            and (d.find_element(By.ID, "preview").get_attribute("src") or "").startswith("data:image/png")
         )
-        print("PASS: Firefox captures the visible tab and displays a local PNG preview.")
+        screenshot_pixel = driver.execute_script(
+            """
+            const image = document.querySelector("#preview");
+            const canvas = document.createElement("canvas");
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("Could not inspect the Firefox screenshot.");
+            context.drawImage(image, 0, 0);
+            return Array.from(context.getImageData(
+              Math.floor(image.naturalWidth / 2),
+              Math.floor(image.naturalHeight / 2),
+              1, 1
+            ).data);
+            """
+        )
+        if screenshot_pixel[0] < 200 or screenshot_pixel[2] < 150:
+            raise AssertionError(f"Firefox screenshot did not come from the magenta fixture: {screenshot_pixel}")
+        print(f"PASS: Firefox captures the fixture window and displays a source-page PNG (center pixel {screenshot_pixel}).")
         print("Firefox extension runtime smoke tests passed.")
     finally:
         if driver is not None:
