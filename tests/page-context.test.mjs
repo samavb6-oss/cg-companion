@@ -71,20 +71,18 @@ test("limits extracted page text to 12,000 characters", () => {
 });
 
 
+
 test("includes accessible image and chart labels without exposing image URLs", () => {
-  const { document } = parseHTML(\`
-    <html><head><title>Visual report</title></head><body>
-      <main>
-        <h1>Quarterly report</h1>
-        <img alt="Revenue by quarter" src="https://images.example/chart.png?token=private">
-        <figure><svg role="img" aria-label="Operating margin trend"></svg><figcaption>Operating margin improved in Q4</figcaption></figure>
-        <canvas aria-label="Customer growth chart"></canvas>
-        <div role="img" aria-label="Regional sales comparison"></div>
-        <div aria-hidden="true"><img alt="Hidden private graphic"></div>
-        <input value="private form value">
-      </main>
-    </body></html>
-  \`);
+  const { document } = parseHTML([
+    '<html><head><title>Visual report</title></head><body>',
+    '<main><h1>Quarterly report</h1>',
+    '<img alt="Revenue by quarter" src="https://images.example/chart.png?token=private">',
+    '<figure><svg role="img" aria-label="Operating margin trend"></svg><figcaption>Operating margin improved in Q4</figcaption></figure>',
+    '<canvas aria-label="Customer growth chart"></canvas>',
+    '<div role="img" aria-label="Regional sales comparison"></div>',
+    '<div aria-hidden="true"><img alt="Hidden private graphic"></div>',
+    '<input value="private form value"></main></body></html>',
+  ].join(""));
   const previousDocument = globalThis.document;
   const previousLocation = globalThis.location;
   globalThis.document = document;
