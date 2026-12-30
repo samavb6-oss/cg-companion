@@ -20,6 +20,36 @@ const saveRecordingButton = document.querySelector<HTMLButtonElement>("#save-rec
 const audioPreview = document.querySelector<HTMLAudioElement>("#audio-preview")!;
 const voiceStatusNode = document.querySelector<HTMLElement>("#voice-status")!;
 
+const startDictationButton = document.querySelector<HTMLButtonElement>("#start-dictation")!;
+const stopDictationButton = document.querySelector<HTMLButtonElement>("#stop-dictation")!;
+const copyTranscriptButton = document.querySelector<HTMLButtonElement>("#copy-transcript")!;
+const dictationLanguageInput = document.querySelector<HTMLInputElement>("#dictation-language")!;
+const transcriptOutput = document.querySelector<HTMLTextAreaElement>("#transcript-output")!;
+const dictationStatusNode = document.querySelector<HTMLElement>("#dictation-status")!;
+
+type LocalSpeechResultEvent = Event & {
+  resultIndex: number;
+  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+};
+type LocalSpeechRecognition = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  processLocally: boolean;
+  onresult: ((event: LocalSpeechResultEvent) => void) | null;
+  onerror: ((event: Event & { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+};
+type LocalSpeechRecognitionConstructor = {
+  new (): LocalSpeechRecognition;
+  available?: (options: { langs: string[]; processLocally: true; quality: "dictation" }) => Promise<string>;
+  install?: (options: { langs: string[]; processLocally: true; quality: "dictation" }) => Promise<boolean>;
+};
+const localSpeechApi = window as Window & { SpeechRecognition?: LocalSpeechRecognitionConstructor };
+let localRecognition: LocalSpeechRecognition | null = null;
+
 let audioStream: MediaStream | null = null;
 let audioRecorder: MediaRecorder | null = null;
 let recordingChunks: Blob[] = [];
@@ -953,8 +983,111 @@ saveRecordingButton.addEventListener("click", () => {
   voiceStatusNode.textContent = "Audio saved locally. Attach the file to ChatGPT when you're ready.";
 });
 
+
+
+startDictationButton.addEventListener("click", async () => {
+  const Recognition = localSpeechApi.SpeechRecognition;
+  const language = dictationLanguageInput.value.trim();
+  if (!Recognition || typeof Recognition.available !== "function" || typeof Recognition.install !== "function") {
+    dictationStatusNode.textContent = "On-device speech recognition is not supported here. No online fallback is used.";
+    return;
+  }
+  if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language)) {
+    dictationStatusNode.textContent = "Enter a valid language tag, such as en-IN or en-US.";
+    return;
+  }
+  if (localRecognition) {
+    dictationStatusNode.textContent = "Dictation is already active. Stop it before starting again.";
+    return;
+  }
+
+  startDictationButton.disabled = true;
+  dictationStatusNode.textContent = "Checking on-device language availability…";
+  try {
+    const options = { langs: [language], processLocally: true as const, quality: "dictation" as const };
+    const availability = await Recognition.available(options);
+    if (availability === "unavailable") {
+      dictationStatusNode.textContent = "On-device dictation for " + language + " is not available. No audio was sent anywhere.";
+      return;
+    }
+    if (availability !== "available") {
+      dictationStatusNode.textContent = "Installing the " + language + " on-device language pack…";
+      const installed = await Recognition.install(options);
+      dictationStatusNode.textContent = installed
+        ? language + " language pack installed on this device. Click Start local dictation again."
+        : "Could not install the " + language + " language pack. No online fallback was used.";
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognition.lang = language;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.processLocally = true;
+    localRecognition = recognition;
+    recognition.onresult = (event) => {
+      let finalText = transcriptOutput.value;
+      let interimText = "";
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        const phrase = result[0]?.transcript?.trim();
+        if (!phrase) continue;
+        if (result.isFinal) finalText += (finalText && !finalText.endsWith(" ") ? " " : "") + phrase;
+        else interimText += (interimText ? " " : "") + phrase;
+      }
+      transcriptOutput.value = finalText;
+      dictationStatusNode.textContent = interimText
+        ? "Listening locally… " + interimText
+        : "Listening locally. Audio is processed on this device.";
+      copyTranscriptButton.disabled = finalText.trim().length === 0;
+    };
+    recognition.onerror = (event) => {
+      dictationStatusNode.textContent = "Local speech recognition error: " + (event.error || "unknown error") + ". No online fallback was used.";
+    };
+    recognition.onend = () => {
+      if (localRecognition === recognition) localRecognition = null;
+      startDictationButton.disabled = false;
+      stopDictationButton.disabled = true;
+      dictationStatusNode.textContent = transcriptOutput.value.trim()
+        ? "Dictation stopped. Transcript remains on this device."
+        : "Dictation stopped. No transcript was produced.";
+    };
+    recognition.start();
+    stopDictationButton.disabled = false;
+    dictationStatusNode.textContent = "Listening in " + language + ". On-device processing only.";
+  } catch (error) {
+    localRecognition = null;
+    startDictationButton.disabled = false;
+    stopDictationButton.disabled = true;
+    dictationStatusNode.textContent = error instanceof Error
+      ? "Could not start local dictation: " + error.message + ". No online fallback was used."
+      : "Could not start local dictation. No online fallback was used.";
+  }
+});
+
+stopDictationButton.addEventListener("click", () => {
+  if (!localRecognition) return;
+  dictationStatusNode.textContent = "Stopping local dictation…";
+  localRecognition.stop();
+});
+
+copyTranscriptButton.addEventListener("click", async () => {
+  if (!transcriptOutput.value.trim()) {
+    dictationStatusNode.textContent = "There is no transcript to copy yet.";
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(transcriptOutput.value);
+    dictationStatusNode.textContent = "Transcript copied locally. Paste it into ChatGPT when ready.";
+  } catch {
+    dictationStatusNode.textContent = "Clipboard access was unavailable. You can select and copy the transcript manually.";
+  }
+});
+
 window.addEventListener("pagehide", () => {
   if (audioRecorder?.state === "recording") audioRecorder.stop();
+  localRecognition?.stop();
+  localRecognition = null;
   audioStream?.getTracks().forEach((track) => track.stop());
   audioStream = null;
   if (recordingUrl) URL.revokeObjectURL(recordingUrl);
