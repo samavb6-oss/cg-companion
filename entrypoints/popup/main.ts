@@ -271,6 +271,7 @@ attachButton.addEventListener("click", async () => {
         status.setAttribute("role", "status");
         status.textContent = "Ready when you are.";
         const output = document.createElement("pre");
+        output.id = "cg-page-output";
 
         let pageContext = "";
         let selectedElement: Element | null = null;
