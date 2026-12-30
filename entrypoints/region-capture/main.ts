@@ -116,7 +116,7 @@ async function captureFullPage(): Promise<void> {
       target: { tabId: sourceTabId },
       func: () => {
         const key = "__cgCompanionCaptureHiddenStyles";
-        const state = window as typeof window & { [key: string]: Array<[HTMLElement, string | null]> | undefined };
+        const state = window as typeof window & { [key: string]: Array<[HTMLElement, string, string]> | undefined };
         if (state[key]) return;
         const saved: Array<[HTMLElement, string, string]> = [];
         for (const element of Array.from(document.querySelectorAll<HTMLElement>("*"))) {
@@ -233,7 +233,7 @@ async function captureFullPage(): Promise<void> {
           func: (left: number, top: number) => {
             window.scrollTo(left, top);
             const key = "__cgCompanionCaptureHiddenStyles";
-            const state = window as typeof window & { [key: string]: Array<[HTMLElement, string | null]> | undefined };
+            const state = window as typeof window & { [key: string]: Array<[HTMLElement, string, string]> | undefined };
             for (const [element, visibility, priority] of state[key] ?? []) {
               if (!element.isConnected) continue;
               if (visibility) element.style.setProperty("visibility", visibility, priority);
@@ -252,11 +252,11 @@ async function captureFullPage(): Promise<void> {
           target: { tabId: sourceTabId },
           func: () => {
             const key = "__cgCompanionCaptureHiddenStyles";
-            const state = window as typeof window & { [key: string]: Array<[HTMLElement, string | null]> | undefined };
-            for (const [element, style] of state[key] ?? []) {
+            const state = window as typeof window & { [key: string]: Array<[HTMLElement, string, string]> | undefined };
+            for (const [element, visibility, priority] of state[key] ?? []) {
               if (!element.isConnected) continue;
-              if (style === null) element.removeAttribute("style");
-              else element.setAttribute("style", style);
+              if (visibility) element.style.setProperty("visibility", visibility, priority);
+              else element.style.removeProperty("visibility");
             }
             delete state[key];
           },
