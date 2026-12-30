@@ -123,6 +123,7 @@ attachButton.addEventListener("click", async () => {
           .navigation-actions { display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
           .url-entry { flex:1; min-width:170px; padding:9px; border:1px solid #475569; border-radius:9px; background:#0f172a; color:#f8fafc; font:inherit; font-size:12px; }
           .url-open { display:inline-flex; align-items:center; justify-content:center; padding:9px 12px; border-radius:9px; background:#1d4ed8; color:#fff; font-weight:700; text-decoration:none; }
+        #cg-open-url[hidden], #cg-url-preview[hidden] { display:none !important; }
           .url-preview { color:#bfdbfe; }
           .action-preview { border-color:#92400e; background:#1c1917; color:#fed7aa; }
         `;
