@@ -91,7 +91,8 @@ test("includes accessible image and chart labels without exposing image URLs", (
     const result = collectPageContext();
     assert.match(result.text, /ACCESSIBLE VISUAL LABELS/);
     assert.match(result.text, /Image: Revenue by quarter/);
-    assert.match(result.text, /Figure: Operating margin improved in Q4/);\n    assert.match(result.text, /Chart text: Q1 12% · Q2 15%/);
+    assert.match(result.text, /Figure: Operating margin improved in Q4/);
+    assert.match(result.text, /Chart text: Q1 12% · Q2 15%/);
     assert.match(result.text, /Canvas: Customer growth chart/);
     assert.match(result.text, /Visual: Regional sales comparison/);
     assert.equal(result.text.includes("Hidden private graphic"), false);
