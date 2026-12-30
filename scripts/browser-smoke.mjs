@@ -39,10 +39,15 @@ if (!address || typeof address === "string") throw new Error("Could not start lo
 const fixtureUrl = `http://127.0.0.1:${address.port}/article?session=PRIVATE_QUERY_VALUE#private-fragment`;
 
 try {
-  console.log("Starting Chromium with Puppeteer extension support.");
+  const executablePath = process.env.CG_BROWSER_EXECUTABLE_PATH;
+  console.log(
+    "Starting " + (executablePath || "Puppeteer's bundled Chromium")
+    + " with extension support.",
+  );
   browser = await puppeteer.launch({
     headless: false,
     enableExtensions: true,
+    ...(executablePath ? { executablePath } : {}),
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
   });
 
