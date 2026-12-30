@@ -8,6 +8,7 @@ const readButton = document.querySelector<HTMLButtonElement>("#read")!;
 const captureButton = document.querySelector<HTMLButtonElement>("#capture")!;
 const copyScreenshotButton = document.querySelector<HTMLButtonElement>("#copy-screenshot")!;
 const regionButton = document.querySelector<HTMLButtonElement>("#capture-region")!;
+const fullPageButton = document.querySelector<HTMLButtonElement>("#capture-full-page")!;
 const copyButton = document.querySelector<HTMLButtonElement>("#copy")!;
 const titleNode = document.querySelector<HTMLElement>("#page-title")!;
 const urlNode = document.querySelector<HTMLElement>("#page-url")!;
@@ -879,6 +880,18 @@ copyScreenshotButton.addEventListener("click", async () => {
     setStatus(error instanceof Error
       ? error.message + " You can still save the preview image and attach it manually."
       : "Could not copy the screenshot. You can still save the preview image and attach it manually.");
+  }
+});
+
+fullPageButton.addEventListener("click", async () => {
+  try {
+    const tab = await getActiveTab();
+    const captureUrl = browser.runtime.getURL("/region-capture.html")
+      + "?tabId=" + encodeURIComponent(String(tab.id))
+      + "&mode=fullpage";
+    await browser.tabs.create({ url: captureUrl, active: true });
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not open full-page capture.");
   }
 });
 
