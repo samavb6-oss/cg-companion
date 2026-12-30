@@ -170,13 +170,15 @@ try {
       }),
     );
     await page.mouse.click(baselinePoint.x, baselinePoint.y);
-    const baselineTab = await waitForNewPage(
-      browser, baselinePages, baselineTargets, baselineBlankPages, baselineBlankTargets,
-      (url) => url.startsWith(new URL(baselineUrl).origin),
+    // Vivaldi can expose a successfully navigated tab as a CDP target
+    // without returning a Puppeteer Page object. For this baseline control,
+    // assert the exact destination at the target level; the extension flow
+    // below still requires a usable page and checks the exact final URL.
+    const baselineTarget = await browser.waitForTarget(
+      (target) => target.type() === "page" && target.url() === baselineUrl,
+      { timeout: 10000 },
     );
-    await baselineTab.waitForFunction((expected) => location.href === expected, { timeout: 10000 }, baselineUrl);
-    assert.equal(baselineTab.url(), baselineUrl);
-    await baselineTab.close();
+    assert.equal(baselineTarget.url(), baselineUrl);
     await page.evaluate(() => document.getElementById("cg-native-anchor-baseline")?.remove());
     await page.bringToFront();
     await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
