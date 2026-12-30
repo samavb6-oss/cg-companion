@@ -30,3 +30,10 @@ audio { display: block; width: 100%; margin-top: 10px; }
 pre { max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #cbd5e1; font: 11px/1.5 ui-monospace, monospace; }
 img { display: block; max-width: 100%; max-height: 190px; margin-top: 10px; border-radius: 8px; }
 footer { display: flex; justify-content: space-between; gap: 8px; margin-top: 15px; color: #64748b; font-size: 10px; }
+
+
+.dictation-tools { margin-top: 14px; padding: 12px; border: 1px solid #263449; border-radius: 12px; background: #101827; }
+.dictation-tools label { display: block; margin-top: 9px; color: #cbd5e1; font-size: 11px; font-weight: 700; }
+#dictation-language, #transcript-output { display: block; width: 100%; margin-top: 6px; padding: 9px; border: 1px solid #334155; border-radius: 8px; background: #0b1220; color: #f8fafc; font: inherit; font-size: 12px; }
+#transcript-output { min-height: 82px; margin-top: 9px; resize: vertical; }
+#dictation-status { min-height: 16px; margin-top: 8px; }
