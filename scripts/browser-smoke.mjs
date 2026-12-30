@@ -137,6 +137,40 @@ try {
   console.log(`Loaded and focused fixture page: ${page.url()}`);
   console.log("Fixture tab focus verified before invoking the extension.");
 
+  // Vivaldi diagnostic control: verify a plain page-level native anchor can
+  // open the same destination before the extension injects its shadow-DOM UI.
+  // This separates browser/Puppeteer new-tab behavior from the companion link.
+  if (process.env.CG_BROWSER_EXECUTABLE_PATH?.toLowerCase().includes("vivaldi")) {
+    const baselineUrl = fixtureUrl;
+    await page.evaluate((url) => {
+      const link = document.createElement("a");
+      link.id = "cg-native-anchor-baseline";
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Vivaldi native anchor baseline";
+      link.style.cssText = "position:fixed;top:8px;left:8px;z-index:2147483647;background:white;color:black;padding:8px;";
+      document.body.append(link);
+    }, baselineUrl);
+    const baselinePoint = await page.$eval("#cg-native-anchor-baseline", (link) => {
+      const rect = link.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    });
+    const baselinePages = new Set(await browser.pages());
+    const baselineTargets = new Set(browser.targets());
+    await page.mouse.click(baselinePoint.x, baselinePoint.y);
+    const baselineTab = await waitForNewPage(
+      browser, baselinePages, baselineTargets, (url) => url.startsWith(new URL(baselineUrl).origin),
+    );
+    await baselineTab.waitForFunction((expected) => location.href === expected, { timeout: 10000 }, baselineUrl);
+    assert.equal(baselineTab.url(), baselineUrl);
+    await baselineTab.close();
+    await page.evaluate(() => document.getElementById("cg-native-anchor-baseline")?.remove());
+    await page.bringToFront();
+    await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
+    console.log("PASS: Vivaldi native page-level anchor opens the exact fixture URL in a new tab.");
+  }
+
   const extension = await browser.installExtension(extensionPath);
   assert.ok(extension.id, "Chromium should install the unpacked extension.");
   console.log(`Installed ${extension.name} (${extension.id}); browser ${browser.version()}.`);
