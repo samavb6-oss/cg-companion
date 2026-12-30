@@ -169,6 +169,40 @@ try {
   assert.ok(recordedAudio.mimeType.startsWith("audio/"));
   console.log(`PASS: popup records microphone audio locally (${recordedAudio.mimeType}, ${recordedAudio.size} bytes); no upload.`);
 
+  await popup.evaluate(() => {
+    class MockLocalRecognition {
+      constructor() { this.processLocally = false; }
+      start() {
+        window.__cgSpeechProcessLocally = this.processLocally;
+        this.onresult?.({
+          resultIndex: 0,
+          results: [{ isFinal: true, 0: { transcript: "local dictation verified" } }],
+        });
+      }
+      stop() { this.onend?.(); }
+    }
+    MockLocalRecognition.available = async (options) => {
+      window.__cgSpeechOptions = options;
+      return "available";
+    };
+    MockLocalRecognition.install = async () => true;
+    Object.defineProperty(window, "SpeechRecognition", { configurable: true, value: MockLocalRecognition });
+  });
+  await popup.click("#start-dictation");
+  await popup.waitForFunction(() => document.querySelector("#transcript-output")?.value.includes("local dictation verified"));
+  const localDictation = await popup.evaluate(() => ({
+    transcript: document.querySelector("#transcript-output")?.value || "",
+    status: document.querySelector("#dictation-status")?.textContent || "",
+    requestedLocal: window.__cgSpeechOptions?.processLocally,
+    recognitionLocal: window.__cgSpeechProcessLocally,
+  }));
+  assert.ok(localDictation.transcript.includes("local dictation verified"));
+  assert.equal(localDictation.requestedLocal, true);
+  assert.equal(localDictation.recognitionLocal, true);
+  await popup.click("#stop-dictation");
+  await popup.waitForFunction(() => /Dictation stopped/.test(document.querySelector("#dictation-status")?.textContent || ""));
+  console.log("PASS: dictation enforces processLocally=true, renders transcript text and stops cleanly (mocked recognition engine).");
+
   await popup.click("#attach");
   await page.waitForFunction(() => Boolean(document.getElementById("cg-companion-root")));
   console.log("PASS: popup adds the floating companion to the active page.");
