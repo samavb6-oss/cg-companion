@@ -618,6 +618,7 @@ try {
   // clipboard in the test page; Chromium requires the reader document to focus.
   await popup.close();
   await page.bringToFront();
+  await page.evaluate(() => window.focus());
   await page.waitForFunction(() => document.hasFocus());
   const clipboardImage = await page.evaluate(async () => {
     const items = await navigator.clipboard.read();
