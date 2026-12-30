@@ -69,3 +69,42 @@ test("limits extracted page text to 12,000 characters", () => {
     else globalThis.location = previousLocation;
   }
 });
+
+
+test("includes accessible image and chart labels without exposing image URLs", () => {
+  const { document } = parseHTML(\`
+    <html><head><title>Visual report</title></head><body>
+      <main>
+        <h1>Quarterly report</h1>
+        <img alt="Revenue by quarter" src="https://images.example/chart.png?token=private">
+        <figure><svg role="img" aria-label="Operating margin trend"></svg><figcaption>Operating margin improved in Q4</figcaption></figure>
+        <canvas aria-label="Customer growth chart"></canvas>
+        <div role="img" aria-label="Regional sales comparison"></div>
+        <div aria-hidden="true"><img alt="Hidden private graphic"></div>
+        <input value="private form value">
+      </main>
+    </body></html>
+  \`);
+  const previousDocument = globalThis.document;
+  const previousLocation = globalThis.location;
+  globalThis.document = document;
+  globalThis.location = new URL("https://example.test/report");
+  try {
+    const result = collectPageContext();
+    assert.match(result.text, /ACCESSIBLE VISUAL LABELS/);
+    assert.match(result.text, /Image: Revenue by quarter/);
+    assert.match(result.text, /Figure: Operating margin improved in Q4/);
+    assert.match(result.text, /Canvas: Customer growth chart/);
+    assert.match(result.text, /Visual: Regional sales comparison/);
+    assert.equal(result.text.includes("Hidden private graphic"), false);
+    assert.equal(result.text.includes("images.example"), false);
+    assert.equal(result.text.includes("token=private"), false);
+    assert.equal(result.text.includes("private form value"), false);
+    assert.match(result.text, /not pixel analysis/);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousLocation === undefined) delete globalThis.location;
+    else globalThis.location = previousLocation;
+  }
+});
