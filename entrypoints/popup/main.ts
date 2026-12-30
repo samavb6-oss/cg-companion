@@ -6,6 +6,7 @@ import { sanitizePageUrl } from "../../utils/safe-url";
 const attachButton = document.querySelector<HTMLButtonElement>("#attach")!;
 const readButton = document.querySelector<HTMLButtonElement>("#read")!;
 const captureButton = document.querySelector<HTMLButtonElement>("#capture")!;
+const copyScreenshotButton = document.querySelector<HTMLButtonElement>("#copy-screenshot")!;
 const regionButton = document.querySelector<HTMLButtonElement>("#capture-region")!;
 const copyButton = document.querySelector<HTMLButtonElement>("#copy")!;
 const titleNode = document.querySelector<HTMLElement>("#page-title")!;
@@ -19,10 +20,6 @@ async function getActiveTab() {
   // Always inspect all tab IDs; do not assume the popup's active tab is the
   // webpage on which the user invoked the extension.
   const candidates = await browser.tabs.query({});
-
-  // Chromium may withhold tab.url even when the extension has the temporary
-  // activeTab grant. Probe candidate IDs using that grant instead of treating
-  // a missing URL as proof that the page is inaccessible.
   const ordered = [...candidates].sort(
     (a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0),
   );
@@ -64,6 +61,7 @@ async function readPage() {
   contextNode.hidden = false;
   copyButton.disabled = false;
   previewNode.hidden = true;
+  copyScreenshotButton.disabled = true;
   setStatus("Page text collected after your request. Nothing was sent to a server.");
   return formatted;
 }
@@ -256,12 +254,32 @@ captureButton.addEventListener("click", async () => {
     previewNode.src = image;
     previewNode.hidden = false;
     contextNode.hidden = true;
-    setStatus("Visible viewport captured locally. This is a screenshot, not extracted chart data.");
+    copyScreenshotButton.disabled = false;
+    setStatus("Visible viewport captured locally. Copy it to paste into ChatGPT when you're ready.");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not capture the visible tab.");
   }
 });
 
+copyScreenshotButton.addEventListener("click", async () => {
+  try {
+    if (previewNode.hidden || !previewNode.src.startsWith("data:image/png")) {
+      throw new Error("Capture the visible tab first.");
+    }
+    const response = await fetch(previewNode.src);
+    if (!response.ok) throw new Error("Could not prepare the screenshot image.");
+    const imageBlob = await response.blob();
+    if (imageBlob.type !== "image/png") throw new Error("The captured image is not a PNG.");
+    await navigator.clipboard.write([
+      new ClipboardItem({ "image/png": imageBlob }),
+    ]);
+    setStatus("Screenshot copied as an image. Open ChatGPT and press Ctrl+V to attach it. Nothing was uploaded by CG Companion.");
+  } catch (error) {
+    setStatus(error instanceof Error
+      ? error.message + " You can still save the preview image and attach it manually."
+      : "Could not copy the screenshot. You can still save the preview image and attach it manually.");
+  }
+});
 
 regionButton.addEventListener("click", async () => {
   try {
