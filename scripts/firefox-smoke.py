@@ -259,6 +259,7 @@ def main() -> None:
         ActionChains(driver).send_keys(Keys.ENTER).perform()
         if driver.execute_script("return window.otherActionCount || 0") != 0:
             raise AssertionError(f"{browser_name} keyboard activation was not blocked during selection.")
+        print(f"PASS: {browser_name} blocks Enter activation while target selection is active.")
         safe_target = driver.find_element(By.ID, "safe-action")
         ActionChains(driver).move_to_element(safe_target).click().perform()
         wait.until(
@@ -273,6 +274,7 @@ def main() -> None:
         ActionChains(driver).send_keys(Keys.ENTER).perform()
         if driver.execute_script("return window.otherActionCount || 0") != 0:
             raise AssertionError(f"{browser_name} keyboard activation was not blocked while armed.")
+        print(f"PASS: {browser_name} blocks Enter activation of other page controls while click is armed.")
         ActionChains(driver).move_to_element(safe_target).click().perform()
         wait.until(lambda d: d.execute_script("return window.fixtureActionCount === 1"))
         action_status = panel_shadow.find_element(By.CSS_SELECTOR, ".status").text
