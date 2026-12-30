@@ -654,8 +654,8 @@ try {
   await regionPage.waitForSelector("#status");
   if (directPopupMode && !popup.isClosed()) await popup.close();
   await page.waitForSelector("#cg-companion-selection-overlay");
-  const viewport = page.viewport();
-  assert.ok(viewport, "Fixture page should have a viewport.");
+  const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  assert.ok(viewport.width > 0 && viewport.height > 0, "Fixture page should have a measurable native viewport.");
   await page.mouse.move(80, 90);
   await page.mouse.down();
   await page.mouse.move(360, 260, { steps: 8 });
