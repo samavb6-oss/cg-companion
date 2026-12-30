@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Real Firefox runtime smoke test for the built CG Companion extension.
+
+The temporary keyboard command exists only in the generated CI manifest. It
+triggers the extension action so Firefox grants activeTab to the fixture tab;
+the original build manifest is restored before this script exits.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from selenium import webdriver
+from selenium.webdriver.common.action_chains import ActionChains
+from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
+from selenium.webdriver.support.ui import WebDriverWait
+
+
+ROOT = Path(__file__).resolve().parents[1]
+EXTENSION_DIR = ROOT / ".output" / "firefox-mv2"
+MANIFEST_PATH = EXTENSION_DIR / "manifest.json"
+
+FIXTURE = """<!doctype html>
+<html><head><title>CG Companion Firefox smoke test</title>
+<style>html,body{background:rgb(250,0,200);min-height:1200px}</style></head>
+<body>
+  <main>
+    <h1>Firefox integration fixture</h1>
+    <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
+    <form><label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
+      <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
+      <button type="button">Form action</button>
+    </form>
+    <div contenteditable="true">DO_NOT_COLLECT_EDITABLE_VALUE</div>
+  </main>
+  <script>document.body.dataset.fixtureScript = "DO_NOT_COLLECT_SCRIPT_VALUE";</script>
+</body></html>"""
+
+
+class FixtureHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        body = FIXTURE.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_args: object) -> None:
+        pass
+
+
+def main() -> None:
+    if not MANIFEST_PATH.is_file():
+        raise SystemExit(f"Firefox build manifest not found: {MANIFEST_PATH}")
+
+    original_manifest = MANIFEST_PATH.read_bytes()
+    manifest = json.loads(original_manifest)
+    if manifest.get("manifest_version") != 2:
+        raise AssertionError("This Firefox runtime test expects the generated MV2 manifest.")
+
+    # A CI-only keyboard shortcut invokes the browser action as a real browser
+    # user action. Firefox then grants activeTab for the fixture tab.
+    manifest.setdefault("commands", {})["_execute_browser_action"] = {
+        "suggested_key": {"default": "Alt+Shift+Y"},
+        "description": "CI-only smoke-test trigger",
+    }
+    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    server = HTTPServer(("127.0.0.1", 0), FixtureHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    fixture_url = (
+        f"http://127.0.0.1:{server.server_port}/article"
+        "?session=PRIVATE_QUERY_VALUE#private-fragment"
+    )
+
+    driver = None
+    try:
+        options = webdriver.FirefoxOptions()
+        options.add_argument("-width=1280")
+        options.add_argument("-height=900")
+        driver = webdriver.Firefox(options=options)
+        extension = driver.install_web_extension(str(EXTENSION_DIR), permanent=False)
+        extension_uuid = getattr(extension, "uuid", None)
+        if not extension_uuid:
+            raise AssertionError("GeckoDriver did not return the temporary extension UUID.")
+        print(f"Installed temporary Firefox extension: {extension.id}")
+
+        driver.get(fixture_url)
+        assert driver.title == "CG Companion Firefox smoke test"
+        print(f"Loaded Firefox fixture: {driver.current_url}")
+
+        # Trigger the extension's actual browser action through its temporary
+        # keyboard binding. This is a Firefox-recognized activeTab user action.
+        ActionChains(driver).key_down(Keys.ALT).key_down(Keys.SHIFT).send_keys("y") \
+            .key_up(Keys.SHIFT).key_up(Keys.ALT).perform()
+
+        popup_url = f"moz-extension://{extension_uuid}/popup.html"
+        driver.switch_to.new_window("tab")
+        driver.get(popup_url)
+        wait = WebDriverWait(driver, 12)
+        wait.until(lambda d: d.find_element(By.ID, "read").is_displayed())
+
+        driver.find_element(By.ID, "read").click()
+        wait.until(
+            lambda d: d.find_element(By.ID, "context").is_displayed()
+            or "Open a regular webpage first" in d.find_element(By.ID, "status").text
+        )
+        context = driver.find_element(By.ID, "context").text
+        status = driver.find_element(By.ID, "status").text
+        if "Firefox integration fixture" not in context or "ordinary article text" not in context:
+            raise AssertionError(f"Firefox page-read/activeTab test failed: {status}; {context[:500]}")
+        for private_value in (
+            "PRIVATE_QUERY_VALUE",
+            "private-fragment",
+            "DO_NOT_COLLECT_INPUT_VALUE",
+            "DO_NOT_COLLECT_TEXTAREA_VALUE",
+            "DO_NOT_COLLECT_EDITABLE_VALUE",
+            "DO_NOT_COLLECT_SCRIPT_VALUE",
+        ):
+            assert private_value not in context, f"Private fixture value leaked: {private_value}"
+        print("PASS: Firefox popup reads the user-authorized active tab and filters private content.")
+
+        driver.find_element(By.ID, "attach").click()
+        driver.switch_to.window(driver.window_handles[0])
+        wait.until(lambda d: d.find_elements(By.ID, "cg-companion-root"))
+        print("PASS: Firefox injects the floating companion into the authorized page.")
+
+        driver.execute_script(
+            """
+            const root = document.getElementById('cg-companion-root');
+            const read = [...(root?.shadowRoot?.querySelectorAll('button') || [])]
+              .find(button => button.textContent.trim() === 'Read page');
+            if (!read) throw new Error('Floating panel Read page button not found');
+            read.click();
+            """
+        )
+        wait.until(
+            lambda d: "ordinary article text"
+            in d.execute_script(
+                "return document.getElementById('cg-companion-root')?.shadowRoot?.querySelector('pre')?.textContent || ''"
+            )
+        )
+        panel_text = driver.execute_script(
+            "return document.getElementById('cg-companion-root')?.shadowRoot?.querySelector('pre')?.textContent || ''"
+        )
+        assert "DO_NOT_COLLECT_INPUT_VALUE" not in panel_text
+        assert "DO_NOT_COLLECT_EDITABLE_VALUE" not in panel_text
+        print("PASS: Firefox floating panel reads page text without collecting private fields.")
+
+        driver.execute_script(
+            "document.getElementById('cg-companion-root')?.shadowRoot?.querySelector(\"button[aria-label='Close CG Companion']\")?.click()"
+        )
+        wait.until(lambda d: not d.find_elements(By.ID, "cg-companion-root"))
+        print("PASS: Firefox floating companion closes cleanly.")
+
+        driver.switch_to.window(driver.window_handles[-1])
+        driver.find_element(By.ID, "capture").click()
+        wait.until(
+            lambda d: d.find_element(By.ID, "preview").is_displayed()
+            and d.find_element(By.ID, "preview").get_attribute("src").startswith("data:image/png")
+        )
+        print("PASS: Firefox captures the visible tab and displays a local PNG preview.")
+        print("Firefox extension runtime smoke tests passed.")
+    finally:
+        if driver is not None:
+            driver.quit()
+        server.shutdown()
+        server.server_close()
+        MANIFEST_PATH.write_bytes(original_manifest)
+
+
+if __name__ == "__main__":
+    main()
