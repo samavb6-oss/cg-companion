@@ -19,6 +19,7 @@ from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.firefox.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 
@@ -35,6 +36,7 @@ FIXTURE = """<!doctype html>
     <h1>Gecko integration fixture</h1>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
     <button id="safe-action" type="button" onclick="window.fixtureActionCount = (window.fixtureActionCount || 0) + 1">Confirm click target</button>
+    <button id="other-action" type="button" onclick="window.otherActionCount = (window.otherActionCount || 0) + 1">Other action</button>
     <form><label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
       <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
       <button type="button">Form action</button>
@@ -253,6 +255,10 @@ def main() -> None:
         print(f"PASS: {browser_name} user-controlled scroll down and return-to-top actions work.")
 
         panel_shadow.find_element(By.ID, "cg-select-target").click()
+        driver.execute_script("document.getElementById('other-action').focus()")
+        ActionChains(driver).send_keys(Keys.ENTER).perform()
+        if driver.execute_script("return window.otherActionCount || 0") != 0:
+            raise AssertionError(f"{browser_name} keyboard activation was not blocked during selection.")
         safe_target = driver.find_element(By.ID, "safe-action")
         ActionChains(driver).move_to_element(safe_target).click().perform()
         wait.until(
@@ -263,6 +269,10 @@ def main() -> None:
         if first_click_count != 0:
             raise AssertionError(f"{browser_name} first click was not blocked: {first_click_count}")
         panel_shadow.find_element(By.ID, "cg-arm-click").click()
+        driver.execute_script("document.getElementById('other-action').focus()")
+        ActionChains(driver).send_keys(Keys.ENTER).perform()
+        if driver.execute_script("return window.otherActionCount || 0") != 0:
+            raise AssertionError(f"{browser_name} keyboard activation was not blocked while armed.")
         ActionChains(driver).move_to_element(safe_target).click().perform()
         wait.until(lambda d: d.execute_script("return window.fixtureActionCount === 1"))
         action_status = panel_shadow.find_element(By.CSS_SELECTOR, ".status").text
