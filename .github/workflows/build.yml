@@ -152,14 +152,35 @@ jobs:
           CG_BROWSER_EXECUTABLE_PATH: /usr/bin/brave-browser
         run: xvfb-run -a node scripts/browser-smoke.mjs
 
+      # Vivaldi and Edge do not expose Puppeteer's Extensions.triggerAction
+      # command consistently. Their UI smoke tests open the extension page
+      # directly and use a disposable test copy with broad test-only host access.
+      # The production .output manifest and packaged ZIPs remain unchanged.
+      - name: Prepare disposable vendor-browser test extension
+        run: |
+          set -euo pipefail
+          TEST_EXTENSION="${RUNNER_TEMP}/cg-companion-vendor-test"
+          cp -a .output/chrome-mv3 "${TEST_EXTENSION}"
+          node - "${TEST_EXTENSION}/manifest.json" <<'NODE'
+          const fs = require("node:fs");
+          const file = process.argv[2];
+          const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+          manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), "<all_urls>"])];
+          fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
+          NODE
+
       - name: Test Vivaldi extension in a real browser
         env:
           CG_BROWSER_EXECUTABLE_PATH: /usr/bin/vivaldi
+          CG_BROWSER_DIRECT_POPUP: "1"
+          CG_EXTENSION_PATH: ${{ runner.temp }}/cg-companion-vendor-test
         run: xvfb-run -a node scripts/browser-smoke.mjs
 
       - name: Test Microsoft Edge extension in a real browser
         env:
           CG_BROWSER_EXECUTABLE_PATH: /usr/bin/microsoft-edge-stable
+          CG_BROWSER_DIRECT_POPUP: "1"
+          CG_EXTENSION_PATH: ${{ runner.temp }}/cg-companion-vendor-test
         run: xvfb-run -a node scripts/browser-smoke.mjs
 
       - name: Lint Firefox extension with Mozilla web-ext
