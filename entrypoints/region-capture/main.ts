@@ -129,7 +129,11 @@ async function run() {
             const state = window as typeof window & {
               __cgCompanionScrollRestoreDebug?: { target: { x: number; y: number }; phase: string; actual?: { x: number; y: number } };
             };
-            const debug = state.__cgCompanionScrollRestoreDebug = { target: { x: left, y: top }, phase: "listener-installed" };
+            const debug: { target: { x: number; y: number }; phase: string; actual?: { x: number; y: number } } = {
+              target: { x: left, y: top },
+              phase: "listener-installed",
+            };
+            state.__cgCompanionScrollRestoreDebug = debug;
             const restoreWhenVisible = () => {
               debug.phase = "visibility-" + document.visibilityState;
               if (document.visibilityState !== "visible") return;
