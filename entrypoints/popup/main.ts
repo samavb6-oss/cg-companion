@@ -474,8 +474,16 @@ attachButton.addEventListener("click", async () => {
         };
 
         urlEntry.addEventListener("input", hideUrlPreview);
-        // Keep this as a native anchor. The user must click it after preview;
-        // target=_blank and rel=noopener noreferrer are set above.
+        // Open only after the user's explicit click. Using the extension tabs
+        // API avoids popup-dismissal races with native target=_blank navigation.
+        openUrlLink.addEventListener("click", (event) => {
+          event.preventDefault();
+          const destination = openUrlLink.href;
+          if (!destination) return;
+          void browser.tabs.create({ url: destination }).catch(() => {
+            status.textContent = "Could not open the validated URL in a new tab.";
+          });
+        });
 
         previewUrlButton.addEventListener("click", () => {
           try {
