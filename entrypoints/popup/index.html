@@ -38,6 +38,20 @@
         <audio id="audio-preview" controls hidden></audio>
         <p id="voice-status" class="muted" role="status">Microphone is off.</p>
       </section>
+
+      <section class="dictation-tools" aria-labelledby="dictation-title">
+        <div class="result-heading" id="dictation-title">Local speech-to-text · on-device only</div>
+        <p class="muted">No online recognition fallback. Language packs may need a one-time download.</p>
+        <label for="dictation-language">Language tag</label>
+        <input id="dictation-language" type="text" value="en-IN" maxlength="35" autocomplete="off" spellcheck="false" />
+        <div class="voice-actions">
+          <button id="start-dictation" class="secondary">Start local dictation</button>
+          <button id="stop-dictation" class="secondary" disabled>Stop</button>
+          <button id="copy-transcript" class="secondary" disabled>Copy text</button>
+        </div>
+        <textarea id="transcript-output" rows="4" readonly aria-label="Local speech transcript" placeholder="Your transcript will appear here."></textarea>
+        <p id="dictation-status" class="muted" role="status">Microphone is off. Start dictation only when you're ready.</p>
+      </section>
       <section id="result" class="result" aria-live="polite">
         <div class="result-heading">Page context</div>
         <p id="status" class="muted">Page access starts only when you choose an action.</p>
