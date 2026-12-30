@@ -9,14 +9,14 @@
     body{margin:0;padding:32px;max-width:760px;margin-inline:auto}
     h1{font-size:24px;margin:0 0 8px}p{color:#cbd5e1}
     #status{padding:12px;border:1px solid #334155;border-radius:10px;background:#111e30}
-    img{display:block;max-width:100%;height:auto;margin-top:20px;border:1px solid #334155;border-radius:10px}
+    img{display:block;max-width:100%;height:auto;margin-top:20px;border:1px solid #334155;border-radius:10px}\n    button{margin-top:14px;border:0;border-radius:9px;padding:11px 14px;background:#3cd070;color:#0c1524;font:700 14px system-ui,sans-serif;cursor:pointer}\n    button:disabled{opacity:.45;cursor:not-allowed}\n    button:focus-visible{outline:2px solid #60a5fa;outline-offset:3px}
   </style>
 </head>
 <body>
   <h1>CG Companion · Region capture</h1>
   <p>Choose a rectangular area on the webpage. The selected image is cropped locally in this browser.</p>
   <p id="status" role="status">Preparing region selection…</p>
-  <img id="preview" alt="Selected region preview" hidden />
+  <img id="preview" alt="Selected region preview" hidden />\n  <button id="copy-screenshot" type="button" disabled>Copy selected region for ChatGPT</button>
   <script type="module" src="./main.ts"></script>
 </body>
 </html>
