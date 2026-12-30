@@ -310,6 +310,41 @@ def main() -> None:
             raise AssertionError(f"{browser_name} text-entry status was missing: {typing_status}")
         print(f"PASS: {browser_name} replaces the selected text field only after arming and a second click; form not submitted.")
 
+        url_entry = panel_shadow.find_element(By.ID, "cg-url-entry")
+        url_entry.send_keys("javascript:alert(1)")
+        panel_shadow.find_element(By.ID, "cg-preview-url").click()
+        if panel_shadow.find_element(By.ID, "cg-open-url").is_displayed():
+            raise AssertionError(f"{browser_name} exposed an unsafe javascript: URL.")
+        if "Only HTTP and HTTPS URLs are allowed." not in panel_shadow.find_element(By.CSS_SELECTOR, ".status").text:
+            raise AssertionError(f"{browser_name} did not explain the rejected URL scheme.")
+        url_entry.clear()
+        url_entry.send_keys(fixture_url)
+        panel_shadow.find_element(By.ID, "cg-preview-url").click()
+        url_preview = panel_shadow.find_element(By.ID, "cg-url-preview").text
+        open_link = panel_shadow.find_element(By.ID, "cg-open-url")
+        if not open_link.is_displayed() or open_link.get_attribute("href") != fixture_url:
+            raise AssertionError(f"{browser_name} did not expose the exact validated URL.")
+        if open_link.get_attribute("target") != "_blank":
+            raise AssertionError(f"{browser_name} URL link did not open in a new tab.")
+        if "noopener" not in open_link.get_attribute("rel") or "noreferrer" not in open_link.get_attribute("rel"):
+            raise AssertionError(f"{browser_name} URL link lacks safe rel attributes.")
+        if "PRIVATE_QUERY_VALUE" in url_preview or "private-fragment" in url_preview:
+            raise AssertionError(f"{browser_name} URL preview exposed query or fragment data: {url_preview}")
+        if "Query or fragment: present" not in url_preview:
+            raise AssertionError(f"{browser_name} URL preview did not indicate hidden query/fragment data.")
+        original_handle = driver.current_window_handle
+        handles_before = set(driver.window_handles)
+        open_link.click()
+        wait.until(lambda d: len(d.window_handles) == len(handles_before) + 1)
+        opened_handle = next(handle for handle in driver.window_handles if handle not in handles_before)
+        driver.switch_to.window(opened_handle)
+        wait.until(lambda d: d.find_element(By.ID, "public-copy"))
+        if driver.current_url != fixture_url:
+            raise AssertionError(f"{browser_name} opened an unexpected URL: {driver.current_url}")
+        driver.close()
+        driver.switch_to.window(original_handle)
+        print(f"PASS: {browser_name} rejects unsafe URL schemes, hides query/fragment in preview, and opens the exact HTTP(S) URL only after a click.")
+
         driver.execute_script(
             "document.getElementById('cg-companion-root')?.shadowRoot?.querySelector(\"button[aria-label='Close CG Companion']\")?.click()"
         )
