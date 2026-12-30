@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -86,6 +87,10 @@ def main() -> None:
             options.binary_location = binary_path
         options.add_argument("-width=1280")
         options.add_argument("-height=900")
+        # Fake microphone input and automatic permission acceptance are
+        # isolated to CI; real users still receive the browser permission prompt.
+        options.set_preference("media.navigator.streams.fake", True)
+        options.set_preference("media.navigator.permission.disabled", True)
         # Reuse Firefox's resolved GeckoDriver for Waterfox. Selenium Manager
         # does not identify Waterfox's product version reliably, even though
         # the same GeckoDriver works with its Gecko/WebDriver implementation.
@@ -162,6 +167,36 @@ def main() -> None:
             assert private_value not in context, f"Private fixture value leaked: {private_value}"
         print(f"PASS: {browser_name} popup reads the activeTab-authorized fixture and filters private content.")
 
+        driver.find_element(By.ID, "start-recording").click()
+        wait.until(lambda d: "Microphone is active" in d.find_element(By.ID, "voice-status").text)
+        time.sleep(0.6)
+        driver.find_element(By.ID, "stop-recording").click()
+        wait.until(lambda d: "Recording ready" in d.find_element(By.ID, "voice-status").text)
+        audio_info = driver.execute_script(
+            """
+            const preview = document.querySelector("#audio-preview");
+            return {
+              src: preview?.src || "",
+              hidden: Boolean(preview?.hidden),
+              saveEnabled: !document.querySelector("#save-recording")?.disabled,
+            };
+            """
+        )
+        audio_size = driver.execute_async_script(
+            """
+            const done = arguments[arguments.length - 1];
+            fetch(document.querySelector("#audio-preview").src)
+              .then(response => response.blob())
+              .then(blob => done({ size: blob.size, type: blob.type }))
+              .catch(error => done({ error: String(error) }));
+            """
+        )
+        if not audio_info["src"].startswith("blob:") or audio_info["hidden"] or not audio_info["saveEnabled"]:
+            raise AssertionError(f"{browser_name} local microphone preview failed: {audio_info}")
+        if audio_size.get("size", 0) <= 0 or not audio_size.get("type", "").startswith("audio/"):
+            raise AssertionError(f"{browser_name} microphone recording was empty: {audio_size}")
+        print(f"PASS: {browser_name} records microphone audio locally ({audio_size['type']}, {audio_size['size']} bytes).")
+
         driver.find_element(By.ID, "attach").click()
         driver.switch_to.window(driver.window_handles[0])
         wait.until(lambda d: d.find_elements(By.ID, "cg-companion-root"))
@@ -188,6 +223,24 @@ def main() -> None:
         assert "DO_NOT_COLLECT_INPUT_VALUE" not in panel_text
         assert "DO_NOT_COLLECT_EDITABLE_VALUE" not in panel_text
         print(f"PASS: {browser_name} floating panel reads page text without collecting private fields.")
+
+        speech_state = driver.execute_script(
+            """
+            const root = document.getElementById("cg-companion-root");
+            const buttons = [...(root?.shadowRoot?.querySelectorAll("button") || [])];
+            const speak = buttons.find(button => button.textContent.trim() === "Read aloud");
+            const stop = buttons.find(button => button.textContent.trim() === "Stop voice");
+            const status = root?.shadowRoot?.querySelector(".status");
+            if (!speak || !stop || !status) throw new Error("Speech controls were not found.");
+            speak.click();
+            const afterStart = status.textContent || "";
+            stop.click();
+            return { afterStart, afterStop: status.textContent || "" };
+            """
+        )
+        if "Voice playback queued locally" not in speech_state["afterStart"] or speech_state["afterStop"] != "Voice stopped.":
+            raise AssertionError(f"{browser_name} native speech controls failed: {speech_state}")
+        print(f"PASS: {browser_name} starts native speech output and stops it on request.")
 
         driver.execute_script(
             "document.getElementById('cg-companion-root')?.shadowRoot?.querySelector(\"button[aria-label='Close CG Companion']\")?.click()"
