@@ -126,16 +126,14 @@ async function run() {
           target: { tabId: sourceTabId },
           args: [originalScroll.x, originalScroll.y],
           func: (left: number, top: number) => {
-            const state = window as typeof window & {
-              __cgCompanionScrollRestoreDebug?: { target: { x: number; y: number }; phase: string; actual?: { x: number; y: number } };
+            const debug = { target: { x: left, y: top }, phase: "listener-installed", actual: null as { x: number; y: number } | null };
+            const writeDebug = () => {
+              document.documentElement.setAttribute("data-cg-companion-scroll-restore-debug", JSON.stringify(debug));
             };
-            const debug: { target: { x: number; y: number }; phase: string; actual?: { x: number; y: number } } = {
-              target: { x: left, y: top },
-              phase: "listener-installed",
-            };
-            state.__cgCompanionScrollRestoreDebug = debug;
+            writeDebug();
             const restoreWhenVisible = () => {
               debug.phase = "visibility-" + document.visibilityState;
+              writeDebug();
               if (document.visibilityState !== "visible") return;
               document.removeEventListener("visibilitychange", restoreWhenVisible);
               const root = document.documentElement;
@@ -150,6 +148,7 @@ async function run() {
               if (body) body.style.scrollBehavior = bodyBehavior;
               debug.phase = "restored";
               debug.actual = { x: window.scrollX, y: window.scrollY };
+              writeDebug();
             };
             document.addEventListener("visibilitychange", restoreWhenVisible);
           },
