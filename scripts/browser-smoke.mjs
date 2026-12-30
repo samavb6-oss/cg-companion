@@ -297,6 +297,8 @@ try {
   const cancelPage = await cancelTarget.asPage();
   await cancelPage.waitForSelector("#status");
   await page.waitForSelector("#cg-companion-selection-overlay");
+  await page.bringToFront();
+  await page.waitForFunction(() => document.hasFocus());
   await page.keyboard.press("Escape");
   await cancelPage.waitForFunction(() => /cancelled/i.test(document.querySelector("#status")?.textContent || ""), { timeout: 10000 });
   await cancelPage.waitForFunction(() => document.visibilityState === "visible", { timeout: 10000 });
