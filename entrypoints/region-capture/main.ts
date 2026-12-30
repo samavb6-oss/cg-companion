@@ -131,9 +131,11 @@ async function captureFullPage(): Promise<void> {
     });
     stylesHidden = true;
 
+    // This extension page becomes backgrounded while the source tab is activated.
+    // requestAnimationFrame may be heavily throttled or paused in that background tab.
+    // A bounded delay lets the source page paint without depending on the hidden page's RAF.
     const waitForPaint = async () => {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      await new Promise((resolve) => setTimeout(resolve, 120));
+      await new Promise((resolve) => setTimeout(resolve, 180));
     };
     const loadImage = async (dataUrl: string): Promise<HTMLImageElement> => {
       const image = new Image();
