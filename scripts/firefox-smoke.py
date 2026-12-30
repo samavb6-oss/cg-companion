@@ -30,8 +30,9 @@ MANIFEST_PATH = EXTENSION_DIR / "manifest.json"
 
 FIXTURE = """<!doctype html>
 <html><head><title>CG Companion Gecko smoke test</title>
-<style>html,body{background:rgb(250,0,200);min-height:1200px}</style></head>
+<style>html,body{margin:0;background:linear-gradient(to bottom,rgb(250,0,200) 0 900px,rgb(0,180,0) 900px 1350px,rgb(0,0,250) 1350px 1800px);min-height:1800px}#capture-fixed-header{position:fixed;top:0;left:0;right:0;height:36px;background:rgb(255,0,0);z-index:99999}</style></head>
 <body>
+  <div id="capture-fixed-header">Fixed header should not appear in stitched capture</div>
   <main>
     <h1>Gecko integration fixture</h1>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
@@ -430,6 +431,59 @@ def main() -> None:
         if screenshot_pixel[0] < 200 or screenshot_pixel[2] < 150:
             raise AssertionError(f"{browser_name} screenshot did not come from the magenta fixture: {screenshot_pixel}")
         print(f"PASS: {browser_name} captures the fixture window and displays a source-page PNG (center pixel {screenshot_pixel}).")
+
+        # Exercise full-page tile stitching and scroll restoration in Gecko.
+        fixture_handle = driver.window_handles[0]
+        popup_handle = driver.current_window_handle
+        driver.switch_to.window(fixture_handle)
+        driver.execute_script("window.scrollTo(0, 123)")
+        original_scroll_y = driver.execute_script("return window.scrollY")
+        driver.switch_to.window(popup_handle)
+        handles_before = set(driver.window_handles)
+        driver.find_element(By.ID, "capture-full-page").click()
+        wait.until(lambda d: len(d.window_handles) == len(handles_before) + 1)
+        full_page_handle = next(handle for handle in driver.window_handles if handle not in handles_before)
+        driver.switch_to.window(full_page_handle)
+        try:
+            wait.until(lambda d: "Full page captured locally" in d.find_element(By.ID, "status").text)
+        except Exception as error:
+            status = driver.find_element(By.ID, "status").text
+            raise AssertionError(f"{browser_name} full-page capture did not finish: {status}") from error
+        full_page_result = driver.execute_script(
+            """
+            const image = document.querySelector("#preview");
+            const canvas = document.createElement("canvas");
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("Could not inspect the stitched full-page image.");
+            context.drawImage(image, 0, 0);
+            const x = Math.floor(image.naturalWidth / 2);
+            const scale = image.naturalHeight / 1800;
+            const sample = cssY => Array.from(context.getImageData(x, Math.round(cssY * scale), 1, 1).data);
+            return {
+              width: image.naturalWidth,
+              height: image.naturalHeight,
+              top: sample(10),
+              magenta: sample(200),
+              green: sample(1100),
+              blue: sample(1600),
+            };
+            """
+        )
+        if full_page_result["width"] <= 0 or full_page_result["height"] < 1800:
+            raise AssertionError(f"{browser_name} full-page image dimensions were incorrect: {full_page_result}")
+        if full_page_result["top"][0] <= 180 or full_page_result["top"][2] <= 120:
+            raise AssertionError(f"{browser_name} fixed header was not suppressed: {full_page_result['top']}")
+        if full_page_result["magenta"][0] <= 180 or full_page_result["magenta"][2] <= 120:
+            raise AssertionError(f"{browser_name} top page band was not stitched: {full_page_result['magenta']}")
+        if full_page_result["green"][1] <= 120 or full_page_result["green"][0] >= 80:
+            raise AssertionError(f"{browser_name} middle page band was not stitched: {full_page_result['green']}")
+        if full_page_result["blue"][2] <= 120 or full_page_result["blue"][0] >= 80:
+            raise AssertionError(f"{browser_name} bottom page band was not stitched: {full_page_result['blue']}")
+        driver.switch_to.window(fixture_handle)
+        wait.until(lambda d: abs(d.execute_script("return window.scrollY") - original_scroll_y) <= 1)
+        print(f"PASS: {browser_name} full-page capture stitched three colour bands ({full_page_result['width']}x{full_page_result['height']}), suppressed the fixed header, and restored scrollY={original_scroll_y}.")
         print(f"{browser_name} extension runtime smoke tests passed.")
     finally:
         if driver is not None:
