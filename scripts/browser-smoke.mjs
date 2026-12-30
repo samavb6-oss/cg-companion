@@ -52,15 +52,41 @@ async function openExtensionPopup(browser, page, extension) {
 
 async function waitForNewPage(browser, previousPages, matchesUrl, timeoutMs = 10000) {
   const deadline = Date.now() + timeoutMs;
+  let lastSnapshot = [];
   while (Date.now() < deadline) {
     for (const candidate of await browser.pages()) {
       if (previousPages.has(candidate)) continue;
       const url = candidate.url();
       if (matchesUrl(url)) return candidate;
     }
+
+    // Some Chromium forks expose extension-opened tabs as CDP targets before
+    // they appear in Browser.pages(). Inspect all page targets as a fallback.
+    const pageTargets = browser.targets().filter((target) => target.type() === "page");
+    lastSnapshot = pageTargets.map((target) => {
+      let url = "";
+      try { url = target.url(); } catch {}
+      return { url: url ? (() => {
+        try {
+          const parsed = new URL(url);
+          return parsed.origin + parsed.pathname;
+        } catch { return "unavailable"; }
+      })() : "blank" };
+    });
+    for (const target of pageTargets) {
+      let url = "";
+      try { url = target.url(); } catch {}
+      if (!matchesUrl(url)) continue;
+      const candidate = await target.page();
+      if (candidate) return candidate;
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error("Timed out waiting for the newly opened browser tab.");
+  throw new Error(
+    "Timed out waiting for the newly opened browser tab. " +
+    "Visible page targets (URL query and fragment omitted): " +
+    JSON.stringify(lastSnapshot),
+  );
 }
 
 let browser;
