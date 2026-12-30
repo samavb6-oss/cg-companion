@@ -93,9 +93,12 @@ async function captureFullPage(): Promise<void> {
 
   let originalScroll: { x: number; y: number } | null = null;
   let stylesHidden = false;
+  let stage = "initializing";
   try {
     statusNode.textContent = "Preparing a bounded full-page capture…";
+    stage = "activating the source tab";
     await browser.tabs.update(sourceTabId, { active: true });
+    stage = "measuring the source page";
     const [measurement] = await browser.scripting.executeScript({
       target: { tabId: sourceTabId },
       func: () => ({
@@ -112,6 +115,7 @@ async function captureFullPage(): Promise<void> {
     if (!dimensions) throw new Error("Could not measure the webpage.");
     originalScroll = { x: dimensions.scrollX, y: dimensions.scrollY };
 
+    stage = "temporarily hiding fixed and sticky page elements";
     await browser.scripting.executeScript({
       target: { tabId: sourceTabId },
       func: () => {
@@ -144,6 +148,7 @@ async function captureFullPage(): Promise<void> {
       return image;
     };
     const scrollTo = async (x: number, y: number) => {
+      stage = "scrolling the source page";
       const [result] = await browser.scripting.executeScript({
         target: { tabId: sourceTabId },
         args: [x, y],
@@ -161,6 +166,7 @@ async function captureFullPage(): Promise<void> {
       throw new Error("The webpage could not be positioned for full-page capture.");
     }
     statusNode.textContent = "Capturing page tiles locally…";
+    stage = "capturing the first viewport";
     const firstData = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
     const firstImage = await loadImage(firstData);
     const scale = firstImage.naturalWidth / dimensions.viewportWidth;
@@ -194,6 +200,7 @@ async function captureFullPage(): Promise<void> {
       }
       // Keep below browser capture API rate limits.
       await new Promise((resolve) => setTimeout(resolve, 600));
+      stage = "capturing page tile " + (index + 1) + " of " + plan.tiles.length;
       const data = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
       const image = await loadImage(data);
       if (Math.abs(image.naturalWidth / plan.viewportWidth - scale) > 0.02) {
@@ -209,6 +216,7 @@ async function captureFullPage(): Promise<void> {
       statusNode.textContent = `Capturing page tiles locally… ${index + 1}/${plan.tiles.length}`;
     }
 
+    stage = "checking that the page dimensions stayed stable";
     const [finalMeasurement] = await browser.scripting.executeScript({
       target: { tabId: sourceTabId },
       func: () => ({
@@ -226,6 +234,9 @@ async function captureFullPage(): Promise<void> {
     previewNode.hidden = false;
     copyScreenshotButton.disabled = false;
     statusNode.textContent = `Full page captured locally (${plan.outputWidth} × ${plan.outputHeight}px). Copy it when ready.`;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown error";
+    throw new Error("Full-page capture failed while " + stage + ": " + message);
   } finally {
     if (originalScroll) {
       try {
