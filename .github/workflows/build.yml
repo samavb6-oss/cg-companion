@@ -80,6 +80,9 @@ jobs:
       - name: Validate generated manifests
         run: npm run validate:build
 
+      - name: Isolate Chromium activeTab permission behavior
+        run: xvfb-run -a node scripts/active-tab-probe.mjs
+
       - name: Test Chromium extension in a real browser
         run: xvfb-run -a node scripts/browser-smoke.mjs
 
