@@ -474,19 +474,8 @@ attachButton.addEventListener("click", async () => {
         };
 
         urlEntry.addEventListener("input", hideUrlPreview);
-        openUrlLink.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          const destination = openUrlLink.href;
-          if (!destination) {
-            status.textContent = "Preview and validate an HTTP(S) URL before opening it.";
-            return;
-          }
-          // Open synchronously from this explicit user click so browsers
-          // consistently treat it as a user-initiated navigation.
-          window.open(destination, "_blank", "noopener,noreferrer");
-          status.textContent = "Opening the validated URL in a new tab.";
-        });
+        // Keep this as a native anchor. The user must click it after preview;
+        // target=_blank and rel=noopener noreferrer are set above.
 
         previewUrlButton.addEventListener("click", () => {
           try {
