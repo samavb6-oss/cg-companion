@@ -234,6 +234,17 @@ try {
   await page.waitForFunction(() => !document.getElementById("cg-companion-root"));
   console.log("PASS: floating companion closes and removes its page element.");
 
+  // Clicking the webpage closes Chromium's browser-action popup. Reopen it
+  // before continuing with the screenshot controls.
+  const capturePopupTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
+    { timeout: 10000 },
+  );
+  await page.triggerExtensionAction(extension);
+  popup = await (await capturePopupTargetPromise).asPage();
+  await popup.waitForSelector("#capture");
+  console.log("PASS: popup reopens after the confirmed page action.");
+
   await popup.click("#capture");
   await popup.waitForFunction(() => {
     const preview = document.querySelector("#preview");
