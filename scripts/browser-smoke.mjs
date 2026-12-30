@@ -92,7 +92,7 @@ try {
           const error = chrome.runtime.lastError?.message || "";
           resolve({
             injectionSucceeded: !error,
-            errorMessage: error.replace(/https?:\\/\\/[^\\s"'<>]+/g, "<redacted-url>").slice(0, 240),
+            errorMessage: error.replace(/https?:\/\/[^\s"'<>]+/g, "<redacted-url>").slice(0, 240),
             isFixture: injected?.[0]?.result?.isFixture === true,
             protocol: injected?.[0]?.result?.protocol || "unavailable",
           });
