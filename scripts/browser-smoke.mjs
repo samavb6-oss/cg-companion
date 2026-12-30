@@ -50,7 +50,7 @@ async function openExtensionPopup(browser, page, extension) {
   return (await targetPromise).asPage();
 }
 
-async function waitForNewPage(browser, previousPages, matchesUrl, timeoutMs = 10000) {
+async function waitForNewPage(browser, previousPages, previousTargets, matchesUrl, timeoutMs = 10000) {
   const deadline = Date.now() + timeoutMs;
   let lastSnapshot = [];
   while (Date.now() < deadline) {
@@ -74,11 +74,14 @@ async function waitForNewPage(browser, previousPages, matchesUrl, timeoutMs = 10
       })() : "blank" };
     });
     for (const target of pageTargets) {
+      // Existing targets can still match the fixture URL. Only a target that
+      // did not exist before the click can represent the newly opened tab.
+      if (previousTargets.has(target)) continue;
       let url = "";
       try { url = target.url(); } catch {}
       if (!matchesUrl(url)) continue;
       const candidate = await target.page();
-      if (candidate) return candidate;
+      if (candidate && !candidate.isClosed()) return candidate;
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -443,11 +446,13 @@ try {
   // Poll browser pages rather than relying only on CDP targetcreated events;
   // some Chromium forks do not surface that event for tabs opened by extensions.
   const pagesBeforeOpen = new Set(await browser.pages());
+  const targetsBeforeOpen = new Set(browser.targets());
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
   const openedTab = await waitForNewPage(
     browser,
     pagesBeforeOpen,
+    targetsBeforeOpen,
     (url) => url.startsWith(fixtureOrigin),
   );
   await openedTab.waitForFunction((expectedUrl) => location.href === expectedUrl, { timeout: 10000 }, fixtureUrl);
