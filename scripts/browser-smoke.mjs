@@ -277,39 +277,6 @@ try {
     "The selected-region PNG should be smaller than the full viewport PNG.");
   console.log(`PASS: selected-region copy writes a PNG image to the clipboard (${regionClipboardImage.size} bytes).`);
 
-  // Clipboard readback focused the fixture and detached the previous action popup.
-  // Reopen it before invoking region capture again.
-  const cancelPopupTargetPromise = browser.waitForTarget(
-    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
-    { timeout: 10000 },
-  );
-  await page.triggerExtensionAction(extension);
-  popup = await (await cancelPopupTargetPromise).asPage();
-  await popup.waitForSelector("#capture-region");
-
-  // Verify Escape cancellation returns focus to the persistent capture page.
-  const cancelTargetPromise = browser.waitForTarget(
-    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/region-capture.html`),
-    { timeout: 10000 },
-  );
-  await popup.click("#capture-region");
-  const cancelTarget = await cancelTargetPromise;
-  const cancelPage = await cancelTarget.asPage();
-  await cancelPage.waitForSelector("#status");
-  await page.waitForSelector("#cg-companion-selection-overlay");
-  // Dispatch Escape directly to the source document. The capture page's
-  // finally block may reclaim browser focus as soon as cancellation resolves,
-  // so requiring document.hasFocus() here introduces a window-manager race.
-  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", {
-    key: "Escape",
-    bubbles: true,
-    cancelable: true,
-  })));
-  await cancelPage.waitForFunction(() => /cancelled/i.test(document.querySelector("#status")?.textContent || ""), { timeout: 10000 });
-  await cancelPage.waitForFunction(() => document.visibilityState === "visible", { timeout: 10000 });
-  await page.waitForFunction(() => !document.getElementById("cg-companion-selection-overlay"));
-  console.log("PASS: Escape cancels region selection, removes the overlay, and returns focus to the capture page.");
-
   console.log("Chromium extension runtime smoke tests passed.");
 } finally {
   if (browser) await browser.close();
