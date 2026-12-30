@@ -25,11 +25,11 @@ EXTENSION_DIR = ROOT / ".output" / "firefox-mv2"
 MANIFEST_PATH = EXTENSION_DIR / "manifest.json"
 
 FIXTURE = """<!doctype html>
-<html><head><title>CG Companion Firefox smoke test</title>
+<html><head><title>CG Companion Gecko smoke test</title>
 <style>html,body{background:rgb(250,0,200);min-height:1200px}</style></head>
 <body>
   <main>
-    <h1>Firefox integration fixture</h1>
+    <h1>Gecko integration fixture</h1>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
     <form><label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
       <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
@@ -56,14 +56,14 @@ class FixtureHandler(BaseHTTPRequestHandler):
 
 def main() -> None:
     if not MANIFEST_PATH.is_file():
-        raise SystemExit(f"Firefox build manifest not found: {MANIFEST_PATH}")
+        raise SystemExit(f"Gecko build manifest not found: {MANIFEST_PATH}")
 
     original_manifest = MANIFEST_PATH.read_bytes()
     manifest = json.loads(original_manifest)
     if manifest.get("manifest_version") != 2:
         raise AssertionError("This Firefox runtime test expects the generated MV2 manifest.")
 
-    # Make the extension action visible on Firefox's toolbar so Selenium can
+    # Make the extension action visible on Gecko browser toolbar so Selenium can
     # click the real browser button in chrome context and grant activeTab.
     manifest.setdefault("browser_action", {})["default_area"] = "navbar"
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -85,7 +85,7 @@ def main() -> None:
             options.binary_location = binary_path
         options.add_argument("-width=1280")
         options.add_argument("-height=900")
-        # Firefox 138+ requires this geckodriver flag for WebDriver's
+        # Gecko 138+ requires this geckodriver flag for WebDriver's
         # privileged chrome context, used only to resolve the temporary
         # extension's moz-extension URL in this isolated CI session.
         service = Service(service_args=["--allow-system-access"])
@@ -109,7 +109,7 @@ def main() -> None:
             raise AssertionError(f"Could not resolve Firefox extension URL: {extension_base!r}")
 
         driver.get(fixture_url)
-        assert driver.title == "CG Companion Firefox smoke test"
+        assert driver.title == "CG Companion Gecko smoke test"
         print(f"Loaded {browser_name} fixture: {driver.current_url}")
 
         # Click the actual Firefox toolbar button, not a synthetic keyboard
@@ -137,7 +137,7 @@ def main() -> None:
         )
         context = driver.find_element(By.ID, "context").text
         status = driver.find_element(By.ID, "status").text
-        if "Firefox integration fixture" not in context or "ordinary article text" not in context:
+        if "Gecko integration fixture" not in context or "ordinary article text" not in context:
             raise AssertionError(f"{browser_name} page-read/activeTab test failed: {status}; {context[:500]}")
         for private_value in (
             "PRIVATE_QUERY_VALUE",
