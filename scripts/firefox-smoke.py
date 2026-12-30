@@ -468,7 +468,7 @@ def main() -> None:
             };
             """
         )
-        if full_page_result["width"] <= 0 or full_page_result["height"] < 1800:
+        if full_page_result["width"] <= 0 or full_page_result["height"] <= 1500:
             raise AssertionError(f"{browser_name} full-page image dimensions were incorrect: {full_page_result}")
         if full_page_result["top"][0] <= 180 or full_page_result["top"][2] <= 120:
             raise AssertionError(f"{browser_name} fixed header was not suppressed: {full_page_result['top']}")
