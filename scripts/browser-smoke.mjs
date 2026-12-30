@@ -161,11 +161,14 @@ try {
   });
   console.log("PASS: popup captures the visible tab and displays a local PNG preview.");
 
-  const popupBox = await popup.$eval("#capture-region", (node) => {
-    const rect = node.getBoundingClientRect();
-    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-  });
-  await popup.mouse.click(popupBox.x, popupBox.y);
+  const regionTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/region-capture.html`),
+    { timeout: 10000 },
+  );
+  await popup.click("#capture-region");
+  const regionTarget = await regionTargetPromise;
+  const regionPage = await regionTarget.asPage();
+  await regionPage.waitForSelector("#status");
   await page.waitForSelector("#cg-companion-selection-overlay");
   const viewport = page.viewport();
   assert.ok(viewport, "Fixture page should have a viewport.");
@@ -173,11 +176,11 @@ try {
   await page.mouse.down();
   await page.mouse.move(360, 260, { steps: 8 });
   await page.mouse.up();
-  await popup.waitForFunction(() => {
+  await regionPage.waitForFunction(() => {
     const preview = document.querySelector("#preview");
     return preview && !preview.hidden && preview.src.startsWith("data:image/png");
-  });
-  const cropSize = await popup.$eval("#preview", (node) => {
+  }, { timeout: 10000 });
+  const cropSize = await regionPage.$eval("#preview", (node) => {
     const image = node;
     return new Promise((resolve) => {
       if (image.complete && image.naturalWidth) resolve({ width: image.naturalWidth, height: image.naturalHeight });
