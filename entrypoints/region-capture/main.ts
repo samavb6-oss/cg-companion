@@ -94,9 +94,15 @@ async function run() {
   const sourceTab = await browser.tabs.get(sourceTabId);
   if (typeof sourceTab.windowId !== "number") throw new Error("The source browser window could not be identified.");
 
+  let originalScroll: { x: number; y: number } | null = null;
   try {
     statusNode.textContent = "Switching to the webpage. Drag to select a region; press Escape to cancel.";
     await browser.tabs.update(sourceTabId, { active: true });
+    const [scrollState] = await browser.scripting.executeScript({
+      target: { tabId: sourceTabId },
+      func: () => ({ x: window.scrollX, y: window.scrollY }),
+    });
+    originalScroll = scrollState?.result ?? null;
     const selection = await selectRegion();
     if (!selection) {
       statusNode.textContent = "Region capture cancelled or selection was too small. You can try again from the extension popup.";
@@ -111,6 +117,19 @@ async function run() {
     copyScreenshotButton.disabled = false;
     statusNode.textContent = "Selected region captured and cropped locally. Copy it to paste into ChatGPT when you are ready.";
   } finally {
+    // Some Gecko builds reset the source page's scroll position after
+    // captureVisibleTab. Restore the exact position before returning focus.
+    if (originalScroll) {
+      try {
+        await browser.scripting.executeScript({
+          target: { tabId: sourceTabId },
+          args: [originalScroll.x, originalScroll.y],
+          func: (left: number, top: number) => window.scrollTo(left, top),
+        });
+      } catch {
+        // The source page may have been closed during capture.
+      }
+    }
     // Return focus to the persistent extension page after success, cancellation,
     // or capture failure so the user can see the result or retry instructions.
     if (captureTab?.id) {
