@@ -118,11 +118,11 @@ async function captureFullPage(): Promise<void> {
         const key = "__cgCompanionCaptureHiddenStyles";
         const state = window as typeof window & { [key: string]: Array<[HTMLElement, string | null]> | undefined };
         if (state[key]) return;
-        const saved: Array<[HTMLElement, string | null]> = [];
+        const saved: Array<[HTMLElement, string, string]> = [];
         for (const element of Array.from(document.querySelectorAll<HTMLElement>("*"))) {
           const position = getComputedStyle(element).position;
           if (position === "fixed" || position === "sticky") {
-            saved.push([element, element.getAttribute("style")]);
+            saved.push([element, element.style.getPropertyValue("visibility"), element.style.getPropertyPriority("visibility")]);
             element.style.setProperty("visibility", "hidden", "important");
           }
         }
@@ -207,6 +207,19 @@ async function captureFullPage(): Promise<void> {
       statusNode.textContent = `Capturing page tiles locally… ${index + 1}/${plan.tiles.length}`;
     }
 
+    const [finalMeasurement] = await browser.scripting.executeScript({
+      target: { tabId: sourceTabId },
+      func: () => ({
+        width: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0),
+        height: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0),
+      }),
+    });
+    if (!finalMeasurement?.result
+      || Math.abs(finalMeasurement.result.width - plan.documentWidth) > 1
+      || Math.abs(finalMeasurement.result.height - plan.documentHeight) > 1) {
+      throw new Error("The webpage changed size during capture. Let it finish loading, then retry.");
+    }
+
     previewNode.src = canvas.toDataURL("image/png");
     previewNode.hidden = false;
     copyScreenshotButton.disabled = false;
@@ -221,10 +234,10 @@ async function captureFullPage(): Promise<void> {
             window.scrollTo(left, top);
             const key = "__cgCompanionCaptureHiddenStyles";
             const state = window as typeof window & { [key: string]: Array<[HTMLElement, string | null]> | undefined };
-            for (const [element, style] of state[key] ?? []) {
+            for (const [element, visibility, priority] of state[key] ?? []) {
               if (!element.isConnected) continue;
-              if (style === null) element.removeAttribute("style");
-              else element.setAttribute("style", style);
+              if (visibility) element.style.setProperty("visibility", visibility, priority);
+              else element.style.removeProperty("visibility");
             }
             delete state[key];
           },
