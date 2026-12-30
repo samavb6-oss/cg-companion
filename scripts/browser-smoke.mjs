@@ -333,9 +333,17 @@ try {
     if (!link) throw new Error("Validated URL link was not found.");
     link.scrollIntoView({ block: "center" });
     const rect = link.getBoundingClientRect();
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    return {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      visible: rect.width > 0 && rect.height > 0 &&
+        rect.left >= 0 && rect.top >= 0 &&
+        rect.right <= window.innerWidth && rect.bottom <= window.innerHeight,
+    };
   });
-  console.log("PASS: URL preview hides query/fragment values and the validated link retains the exact destination.");
+  assert.equal(openUrlPoint.visible, true,
+    "The confirmed URL link must be visible inside the viewport before the real user click.");
+  console.log("PASS: URL preview hides query/fragment values and the validated link is visible for a real click.");
   const fixtureOrigin = new URL(fixtureUrl).origin;
   // Listen for a newly created page target before clicking. With rel=noopener,
   // Chromium may initially report about:blank and provide no opener relationship;
