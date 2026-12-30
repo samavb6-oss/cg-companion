@@ -22,7 +22,7 @@ Accessible visual labels are metadata supplied by the webpage, not computer visi
 
 ## Browser targets
 - Chromium family: Chrome, Brave, Vivaldi, Edge and Chromium.
-- Firefox family: Firefox desktop 140+ and Waterfox 6.6+ (Gecko ESR 140 or newer). Firefox for Android is not currently a supported target.
+- Gecko family: Firefox desktop 140+ (CI tested on 162.0.2) and Waterfox 6.7.11 (CI tested). Earlier Waterfox versions and Firefox for Android are not currently verified.
 
 ## Development
 Requires Node.js 20+ and npm.
