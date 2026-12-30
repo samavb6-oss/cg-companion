@@ -182,9 +182,9 @@ try {
   });
   await page.waitForFunction(() => {
     const root = document.getElementById("cg-companion-root");
-    return Boolean(root?.shadowRoot?.querySelector("pre")?.textContent?.includes("ordinary article text"));
+    return Boolean(root?.shadowRoot?.querySelector("#cg-page-output")?.textContent?.includes("ordinary article text"));
   });
-  const panelText = await page.evaluate(() => document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("pre")?.textContent || "");
+  const panelText = await page.evaluate(() => document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-page-output")?.textContent || "");
   assert.ok(panelText.includes("ordinary article text"));
   assert.ok(!panelText.includes("DO_NOT_COLLECT_INPUT_VALUE"));
   assert.ok(!panelText.includes("DO_NOT_COLLECT_EDITABLE_VALUE"));
