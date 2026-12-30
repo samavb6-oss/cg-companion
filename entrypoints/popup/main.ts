@@ -130,7 +130,10 @@ attachButton.addEventListener("click", async () => {
         close.type = "button";
         close.textContent = "×";
         close.setAttribute("aria-label", "Close CG Companion");
-        close.addEventListener("click", () => host.remove());
+        close.addEventListener("click", () => {
+          window.speechSynthesis?.cancel();
+          host.remove();
+        });
         header.append(brand, close);
 
         header.addEventListener("pointerdown", (event) => {
@@ -172,6 +175,13 @@ attachButton.addEventListener("click", async () => {
         const selection = document.createElement("button");
         selection.type = "button";
         selection.textContent = "Copy selection";
+        const speak = document.createElement("button");
+        speak.type = "button";
+        speak.textContent = "Read aloud";
+        const stopSpeech = document.createElement("button");
+        stopSpeech.type = "button";
+        stopSpeech.textContent = "Stop voice";
+        stopSpeech.disabled = true;
         const status = document.createElement("p");
         status.className = "status";
         status.setAttribute("role", "status");
@@ -221,7 +231,49 @@ attachButton.addEventListener("click", async () => {
           }
         });
 
-        actions.append(read, copy, selection);
+        speak.addEventListener("click", () => {
+          if (!pageContext) {
+            status.textContent = "Read the page first.";
+            return;
+          }
+          if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") {
+            status.textContent = "Speech output is not available in this browser.";
+            return;
+          }
+          try {
+            const speech = window.speechSynthesis;
+            speech.cancel();
+            const utterance = new SpeechSynthesisUtterance(pageContext.slice(0, 8000));
+            utterance.lang = document.documentElement.lang || navigator.language || "en-US";
+            utterance.onstart = () => {
+              status.textContent = "Reading page aloud using your browser or system voice.";
+            };
+            utterance.onend = () => {
+              status.textContent = "Finished reading aloud.";
+              stopSpeech.disabled = true;
+            };
+            utterance.onerror = (event) => {
+              status.textContent = "Speech output failed: " + event.error;
+              stopSpeech.disabled = true;
+            };
+            stopSpeech.disabled = false;
+            status.textContent = "Voice playback queued locally. Click Stop voice to cancel.";
+            speech.speak(utterance);
+          } catch (error) {
+            stopSpeech.disabled = true;
+            status.textContent = error instanceof Error
+              ? "Speech output could not start: " + error.message
+              : "Speech output could not start.";
+          }
+        });
+
+        stopSpeech.addEventListener("click", () => {
+          window.speechSynthesis?.cancel();
+          stopSpeech.disabled = true;
+          status.textContent = "Voice stopped.";
+        });
+
+        actions.append(read, copy, selection, speak, stopSpeech);
         body.append(message, actions, status, output);
         panel.append(header, body);
         shadow.append(style, panel);
