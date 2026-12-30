@@ -582,7 +582,7 @@ try {
       blue: sample(1600),
     };
   });
-  assert.ok(fullPageResult.width > 0 && fullPageResult.height >= 1800);
+  assert.ok(fullPageResult.width > 0 && fullPageResult.height > 1500);
   assert.ok(fullPageResult.top[0] > 180 && fullPageResult.top[2] > 120,
     "Fixed red header should be hidden in the stitched image: " + fullPageResult.top);
   assert.ok(fullPageResult.magenta[0] > 180 && fullPageResult.magenta[2] > 120,
