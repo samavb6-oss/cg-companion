@@ -130,12 +130,7 @@ async function run() {
               document.documentElement.setAttribute("data-cg-companion-scroll-restore-debug", JSON.stringify(debug));
             };
             writeDebug();
-            const restoreWhenVisible = () => {
-              debug.phase = "visibility-" + document.visibilityState + "-focus-" + document.hasFocus();
-              writeDebug();
-              if (document.visibilityState !== "visible" && !document.hasFocus()) return;
-              document.removeEventListener("visibilitychange", restoreWhenVisible);
-              window.removeEventListener("focus", restoreWhenVisible);
+            const restoreScroll = () => {
               const root = document.documentElement;
               const body = document.body;
               const rootBehavior = root.style.scrollBehavior;
@@ -146,12 +141,21 @@ async function run() {
               if (document.scrollingElement) document.scrollingElement.scrollTop = top;
               root.style.scrollBehavior = rootBehavior;
               if (body) body.style.scrollBehavior = bodyBehavior;
-              debug.phase = "restored";
+              debug.phase = "restored-" + document.visibilityState;
               debug.actual = { x: window.scrollX, y: window.scrollY };
               writeDebug();
             };
+            const restoreWhenVisible = () => {
+              debug.phase = "visibility-" + document.visibilityState + "-focus-" + document.hasFocus();
+              writeDebug();
+              if (document.visibilityState !== "visible" && !document.hasFocus()) return;
+              document.removeEventListener("visibilitychange", restoreWhenVisible);
+              window.removeEventListener("focus", restoreWhenVisible);
+              restoreScroll();
+            };
             document.addEventListener("visibilitychange", restoreWhenVisible);
             window.addEventListener("focus", restoreWhenVisible);
+            window.setTimeout(restoreScroll, 350);
             return debug;
           },
         });
