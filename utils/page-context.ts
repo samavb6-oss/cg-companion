@@ -45,6 +45,10 @@ export function collectPageContext() {
       addLabel("SVG: " + (node.textContent || ""));
       return;
     }
+    if (tag === "text" && node.closest("svg")) {
+      addLabel("Chart text: " + (node.textContent || ""));
+      return;
+    }
     const label = node.getAttribute("aria-label");
     const alt = node.getAttribute("alt");
     const title = node.getAttribute("title");
