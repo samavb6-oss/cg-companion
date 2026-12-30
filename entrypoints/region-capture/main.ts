@@ -177,11 +177,15 @@ async function captureFullPage(): Promise<void> {
       documentWidth: dimensions.documentWidth,
       documentHeight: dimensions.documentHeight,
       viewportWidth: dimensions.viewportWidth,
-      viewportHeight: dimensions.viewportHeight,
+      // Use the screenshot's measured CSS-equivalent height. Some Gecko
+      // windows report an innerHeight slightly taller than captureVisibleTab's
+      // bitmap; planning from the bitmap prevents uncovered horizontal strips.
+      viewportHeight: effectiveViewportHeight,
       scale,
     });
-    if (firstImage.naturalHeight < Math.ceil(plan.viewportHeight * scale) - 2) {
-      throw new Error("The browser screenshot is smaller than the measured webpage viewport.");
+    const effectiveViewportHeight = firstImage.naturalHeight / scale;
+    if (!Number.isFinite(effectiveViewportHeight) || effectiveViewportHeight <= 0) {
+      throw new Error("The browser returned an invalid screenshot height.");
     }
 
     const canvas = document.createElement("canvas");
@@ -203,8 +207,9 @@ async function captureFullPage(): Promise<void> {
       stage = "capturing page tile " + (index + 1) + " of " + plan.tiles.length;
       const data = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
       const image = await loadImage(data);
-      if (Math.abs(image.naturalWidth / plan.viewportWidth - scale) > 0.02) {
-        throw new Error("The browser screenshot scale changed during capture.");
+      if (Math.abs(image.naturalWidth / plan.viewportWidth - scale) > 0.02
+        || Math.abs(image.naturalHeight - firstImage.naturalHeight) > 2) {
+        throw new Error("The browser screenshot dimensions changed during capture.");
       }
       const destinationX = Math.round(tile.x * scale);
       const destinationY = Math.round(tile.y * scale);
