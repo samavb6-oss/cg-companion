@@ -27,6 +27,17 @@
         <button id="copy-screenshot" class="secondary" disabled>Copy screenshot for ChatGPT</button>
         <button id="capture-region" class="secondary">Select a region to capture</button>
       </section>
+      <section class="voice-tools" aria-labelledby="voice-title">
+        <div class="result-heading" id="voice-title">Voice input · local recording</div>
+        <p class="muted">Microphone starts only after your click. Audio stays on this device.</p>
+        <div class="voice-actions">
+          <button id="start-recording" class="secondary">Start mic</button>
+          <button id="stop-recording" class="secondary" disabled>Stop</button>
+          <button id="save-recording" class="secondary" disabled>Save audio</button>
+        </div>
+        <audio id="audio-preview" controls hidden></audio>
+        <p id="voice-status" class="muted" role="status">Microphone is off.</p>
+      </section>
       <section id="result" class="result" aria-live="polite">
         <div class="result-heading">Page context</div>
         <p id="status" class="muted">Page access starts only when you choose an action.</p>
