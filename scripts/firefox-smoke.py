@@ -551,7 +551,9 @@ def main() -> None:
                 f"{browser_name} selected-region crop did not contain source-page pixels: {region_pixel}"
             )
         restored_region_scroll = driver.execute_script("return window.scrollY")
-        restore_debug = driver.execute_script("return window.__cgCompanionScrollRestoreDebug || null")
+        restore_debug = driver.execute_script(
+            "return document.documentElement.getAttribute('data-cg-companion-scroll-restore-debug')"
+        )
         print(f"DEBUG: {browser_name} scroll after region capture: {restored_region_scroll}; restore state: {restore_debug}")
         if abs(restored_region_scroll - original_scroll_y) > 1:
             raise AssertionError(
