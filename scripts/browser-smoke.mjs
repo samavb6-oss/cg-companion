@@ -451,6 +451,11 @@ try {
   const pagesBeforeOpen = new Set(await browser.pages());
   const targetsBeforeOpen = new Set(browser.targets());
   await page.bringToFront();
+  await page.waitForFunction(
+    () => document.visibilityState === "visible" && document.hasFocus(),
+    { timeout: 5000 },
+  );
+  console.log("Fixture focus verified immediately before URL click.");
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
   const openedTab = await waitForNewPage(
