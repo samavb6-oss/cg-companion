@@ -1,0 +1,111 @@
+import { browser } from "wxt/browser";
+import { cropScreenshotToSelection, type SelectionRect } from "../../utils/crop-selection";
+
+const statusNode = document.querySelector<HTMLElement>("#status")!;
+const previewNode = document.querySelector<HTMLImageElement>("#preview")!;
+const params = new URLSearchParams(location.search);
+const sourceTabId = Number(params.get("tabId"));
+
+async function selectRegion(): Promise<SelectionRect | null> {
+  const results = await browser.scripting.executeScript({
+    target: { tabId: sourceTabId },
+    func: async () => await new Promise<{
+      left: number; top: number; width: number; height: number;
+      viewportWidth: number; viewportHeight: number;
+    } | null>((resolve) => {
+      if (document.getElementById("cg-companion-selection-overlay")) {
+        resolve(null);
+        return;
+      }
+      const host = document.createElement("div");
+      host.id = "cg-companion-selection-overlay";
+      host.style.cssText = "position:fixed;inset:0;z-index:2147483647;";
+      const shadow = host.attachShadow({ mode: "open" });
+      const style = document.createElement("style");
+      style.textContent = ":host{all:initial}.veil{position:absolute;inset:0;cursor:crosshair;background:rgba(2,6,23,.22);touch-action:none}.selection{position:absolute;border:2px solid #38bdf8;background:rgba(56,189,248,.16);box-shadow:0 0 0 9999px rgba(2,6,23,.24);pointer-events:none}";
+      const veil = document.createElement("div");
+      veil.className = "veil";
+      const box = document.createElement("div");
+      box.className = "selection";
+      box.hidden = true;
+      veil.append(box);
+      shadow.append(style, veil);
+      document.documentElement.append(host);
+      let startX = 0;
+      let startY = 0;
+      let dragging = false;
+      const cleanup = (value: {
+        left: number; top: number; width: number; height: number;
+        viewportWidth: number; viewportHeight: number;
+      } | null) => {
+        document.removeEventListener("keydown", onKey);
+        host.remove();
+        resolve(value);
+      };
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key === "Escape") cleanup(null);
+      };
+      document.addEventListener("keydown", onKey);
+      veil.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        dragging = true;
+        startX = Math.max(0, Math.min(window.innerWidth, event.clientX));
+        startY = Math.max(0, Math.min(window.innerHeight, event.clientY));
+        box.hidden = false;
+        veil.setPointerCapture(event.pointerId);
+      });
+      veil.addEventListener("pointermove", (event) => {
+        if (!dragging) return;
+        const x = Math.max(0, Math.min(window.innerWidth, event.clientX));
+        const y = Math.max(0, Math.min(window.innerHeight, event.clientY));
+        box.style.left = Math.min(startX, x) + "px";
+        box.style.top = Math.min(startY, y) + "px";
+        box.style.width = Math.abs(x - startX) + "px";
+        box.style.height = Math.abs(y - startY) + "px";
+      });
+      veil.addEventListener("pointerup", (event) => {
+        if (!dragging) return;
+        dragging = false;
+        const endX = Math.max(0, Math.min(window.innerWidth, event.clientX));
+        const endY = Math.max(0, Math.min(window.innerHeight, event.clientY));
+        const left = Math.min(startX, endX);
+        const top = Math.min(startY, endY);
+        const width = Math.abs(endX - startX);
+        const height = Math.abs(endY - startY);
+        if (width < 8 || height < 8) {
+          cleanup(null);
+          return;
+        }
+        cleanup({ left, top, width, height, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight });
+      });
+      veil.addEventListener("pointercancel", () => cleanup(null));
+    }),
+  });
+  return results[0]?.result ?? null;
+}
+
+async function run() {
+  if (!Number.isInteger(sourceTabId) || sourceTabId < 0) {
+    throw new Error("The source webpage could not be identified. Reopen region capture from the extension popup.");
+  }
+  const sourceTab = await browser.tabs.get(sourceTabId);
+  if (typeof sourceTab.windowId !== "number") throw new Error("The source browser window could not be identified.");
+  statusNode.textContent = "Switching to the webpage. Drag to select a region; press Escape to cancel.";
+  await browser.tabs.update(sourceTabId, { active: true });
+  const selection = await selectRegion();
+  if (!selection) {
+    statusNode.textContent = "Region capture cancelled or selection was too small. You can close this tab and try again.";
+    return;
+  }
+  statusNode.textContent = "Capturing the selected area locally…";
+  const screenshot = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
+  const cropped = await cropScreenshotToSelection(screenshot, selection);
+  await browser.tabs.update(sourceTabId, { active: false });
+  previewNode.src = cropped;
+  previewNode.hidden = false;
+  statusNode.textContent = "Selected region captured and cropped locally. Nothing was sent to a server.";
+}
+
+run().catch((error: unknown) => {
+  statusNode.textContent = error instanceof Error ? error.message : "Could not capture the selected region.";
+});
