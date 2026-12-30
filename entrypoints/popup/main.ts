@@ -17,22 +17,32 @@ const previewNode = document.querySelector<HTMLImageElement>("#preview")!;
 
 async function getActiveTab() {
   const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
-  let tab = activeTab;
+  const candidates = activeTab?.id
+    ? [activeTab]
+    : await browser.tabs.query({});
 
-  // The activeTab grant can expose a tab ID before Chromium exposes its URL.
-  // Use the temporary host permission by injecting into that exact active tab;
-  // page-context collection validates and sanitizes the URL in the page itself.
-  if (!tab?.id || tab.url?.startsWith(browser.runtime.getURL(""))) {
-    const candidates = await browser.tabs.query({ active: true });
-    tab = candidates
-      .filter((candidate) => candidate.id && !candidate.url?.startsWith(browser.runtime.getURL("")))
-      .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
+  // Chromium may withhold tab.url even when the extension has the temporary
+  // activeTab grant. Probe candidate IDs using that grant instead of treating
+  // a missing URL as proof that the page is inaccessible.
+  const ordered = [...candidates].sort(
+    (a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0),
+  );
+  for (const candidate of ordered) {
+    if (!candidate.id || candidate.url?.startsWith(browser.runtime.getURL(""))) continue;
+    try {
+      const [probe] = await browser.scripting.executeScript({
+        target: { tabId: candidate.id },
+        func: () => ({ url: location.href, title: document.title }),
+      });
+      const page = probe?.result;
+      if (page?.url && /^https?:/.test(page.url)) {
+        return { ...candidate, url: page.url, title: page.title };
+      }
+    } catch {
+      // No temporary host permission for this tab; try the next ID.
+    }
   }
-
-  if (!tab?.id) {
-    throw new Error("Open a regular webpage first. Browser-internal pages cannot be accessed.");
-  }
-  return tab;
+  throw new Error("Open a regular webpage first. Browser-internal pages cannot be accessed.");
 }
 
 function setStatus(message: string) {
