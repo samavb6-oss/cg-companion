@@ -350,7 +350,12 @@ try {
       bodyText: (document.body?.innerText || "").slice(0, 500),
       activeElement: document.activeElement?.tagName || "",
     }));
-    throw new Error(`Floating companion did not attach after popup action: ${JSON.stringify(diagnostic)}`, { cause: error });
+    const popupDiagnostic = await popup.evaluate(() => ({
+      status: document.querySelector("#status")?.textContent || "",
+      pageUrl: location.origin + location.pathname,
+      readyState: document.readyState,
+    })).catch((popupError) => ({ error: String(popupError).slice(0, 240) }));
+    throw new Error(`Floating companion did not attach after popup action: ${JSON.stringify({ page: diagnostic, popup: popupDiagnostic })}`, { cause: error });
   }
   console.log("PASS: popup adds the floating companion to the active page.");
 
