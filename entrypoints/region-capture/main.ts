@@ -88,6 +88,7 @@ async function run() {
   if (!Number.isInteger(sourceTabId) || sourceTabId < 0) {
     throw new Error("The source webpage could not be identified. Reopen region capture from the extension popup.");
   }
+  const captureTab = await browser.tabs.getCurrent();
   const sourceTab = await browser.tabs.get(sourceTabId);
   if (typeof sourceTab.windowId !== "number") throw new Error("The source browser window could not be identified.");
   statusNode.textContent = "Switching to the webpage. Drag to select a region; press Escape to cancel.";
@@ -100,7 +101,7 @@ async function run() {
   statusNode.textContent = "Capturing the selected area locally…";
   const screenshot = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
   const cropped = await cropScreenshotToSelection(screenshot, selection);
-  await browser.tabs.update(sourceTabId, { active: false });
+  if (captureTab?.id) await browser.tabs.update(captureTab.id, { active: true });
   previewNode.src = cropped;
   previewNode.hidden = false;
   statusNode.textContent = "Selected region captured and cropped locally. Nothing was sent to a server.";
