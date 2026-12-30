@@ -14,6 +14,7 @@ const fixture = `<!doctype html>
     <h1>Browser integration fixture</h1>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
     <button id="safe-action" type="button" onclick="window.fixtureActionCount = (window.fixtureActionCount || 0) + 1">Confirm click target</button>
+    <button id="other-action" type="button" onclick="window.otherActionCount = (window.otherActionCount || 0) + 1">Other action</button>
     <form><label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
       <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
       <button type="button">Form action</button>
@@ -218,6 +219,9 @@ try {
     const root = document.getElementById("cg-companion-root");
     root?.shadowRoot?.querySelector("#cg-select-target")?.click();
   });
+  await page.focus("#other-action");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => window.otherActionCount || 0), 0);
   const safeActionPoint = await page.$eval("#safe-action", (element) => {
     const rect = element.getBoundingClientRect();
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
@@ -230,6 +234,9 @@ try {
   await page.evaluate(() => {
     document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-arm-click")?.click();
   });
+  await page.focus("#other-action");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => window.otherActionCount || 0), 0);
   await page.mouse.click(safeActionPoint.x, safeActionPoint.y);
   await page.waitForFunction(() => window.fixtureActionCount === 1);
   const actionStatus = await page.evaluate(() =>
