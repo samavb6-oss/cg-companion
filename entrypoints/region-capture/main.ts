@@ -7,18 +7,6 @@ const copyScreenshotButton = document.querySelector<HTMLButtonElement>("#copy-sc
 const params = new URLSearchParams(location.search);
 const sourceTabId = Number(params.get("tabId"));
 
-async function captureSourceWindow(windowId: number): Promise<string> {
-  const response = await browser.runtime.sendMessage({
-    type: "CG_CAPTURE_VISIBLE_TAB",
-    windowId,
-  });
-  if (!response?.ok || typeof response.dataUrl !== "string") {
-    throw new Error("The browser could not capture the active webpage. Check the extension's temporary page access and retry.");
-  }
-  return response.dataUrl;
-}
-
-
 async function selectRegion(): Promise<SelectionRect | null> {
   const results = await browser.scripting.executeScript({
     target: { tabId: sourceTabId },
@@ -179,7 +167,7 @@ async function captureFullPage(): Promise<void> {
     }
     statusNode.textContent = "Capturing page tiles locally…";
     stage = "capturing the first viewport";
-    const firstData = await captureSourceWindow(sourceTab.windowId);
+    const firstData = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
     const firstImage = await loadImage(firstData);
     const scale = firstImage.naturalWidth / dimensions.viewportWidth;
     if (!Number.isFinite(scale) || scale <= 0) throw new Error("The browser returned an invalid screenshot size.");
@@ -217,7 +205,7 @@ async function captureFullPage(): Promise<void> {
       // Keep below browser capture API rate limits.
       await new Promise((resolve) => setTimeout(resolve, 600));
       stage = "capturing page tile " + (index + 1) + " of " + plan.tiles.length;
-      const data = await captureSourceWindow(sourceTab.windowId);
+      const data = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
       const image = await loadImage(data);
       if (Math.abs(image.naturalWidth / plan.viewportWidth - scale) > 0.02
         || Math.abs(image.naturalHeight - firstImage.naturalHeight) > 2) {
