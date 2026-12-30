@@ -440,11 +440,7 @@ def main() -> None:
         driver.execute_script("window.scrollTo(0, 123)")
         original_scroll_y = driver.execute_script("return window.scrollY")
         driver.switch_to.window(popup_handle)
-        handles_before = set(driver.window_handles)
         driver.find_element(By.ID, "capture-full-page").click()
-        wait.until(lambda d: len(d.window_handles) == len(handles_before) + 1)
-        full_page_handle = next(handle for handle in driver.window_handles if handle not in handles_before)
-        driver.switch_to.window(full_page_handle)
         try:
             wait.until(lambda d: "Full page captured locally" in d.find_element(By.ID, "status").text)
         except Exception as error:
