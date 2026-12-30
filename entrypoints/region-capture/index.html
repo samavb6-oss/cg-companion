@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CG Companion · Region capture</title>
+  <style>
+    :root{color-scheme:dark;font:15px/1.5 system-ui,sans-serif;background:#0c1524;color:#f8fafc}
+    body{margin:0;padding:32px;max-width:760px;margin-inline:auto}
+    h1{font-size:24px;margin:0 0 8px}p{color:#cbd5e1}
+    #status{padding:12px;border:1px solid #334155;border-radius:10px;background:#111e30}
+    img{display:block;max-width:100%;height:auto;margin-top:20px;border:1px solid #334155;border-radius:10px}
+  </style>
+</head>
+<body>
+  <h1>CG Companion · Region capture</h1>
+  <p>Choose a rectangular area on the webpage. The selected image is cropped locally in this browser.</p>
+  <p id="status" role="status">Preparing region selection…</p>
+  <img id="preview" alt="Selected region preview" hidden />
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
