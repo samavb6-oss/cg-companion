@@ -183,7 +183,15 @@ async function captureFullPage(tab: Awaited<ReturnType<typeof getActiveTab>>): P
       const ys = [0.1, 0.25, 0.5, 0.75, 0.9].map((fraction) =>
         Array.from(diagnosticContext.getImageData(x, Math.floor(image.naturalHeight * fraction), 1, 1).data));
       console.info("[CG full-page tile]", JSON.stringify({
-        label, scrollX, scrollY, width: image.naturalWidth, height: image.naturalHeight, samples: ys,
+        label, scrollX, scrollY, width: image.naturalWidth, height: image.naturalHeight,
+        sourceViewport: {
+          innerWidth: dimensions.viewportWidth, innerHeight: dimensions.viewportHeight,
+          clientWidth: dimensions.documentClientWidth, clientHeight: dimensions.documentClientHeight,
+          devicePixelRatio: dimensions.devicePixelRatio, outerWidth: dimensions.outerWidth,
+          outerHeight: dimensions.outerHeight,
+          visualWidth: dimensions.visualViewportWidth, visualHeight: dimensions.visualViewportHeight,
+        },
+        samples: ys,
       }));
     };
     logTilePixels("first", firstImage, 0, 0);
