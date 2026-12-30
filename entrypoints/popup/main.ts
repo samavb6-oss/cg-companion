@@ -114,6 +114,10 @@ attachButton.addEventListener("click", async () => {
           .status { min-height:20px; margin:10px 0 0; color:#93c5fd; font-size:12px; overflow-wrap:anywhere; }
           pre { max-height:230px; overflow:auto; margin:10px 0 0; padding:10px; border:1px solid #334155; border-radius:9px; background:#0b1220; color:#e2e8f0; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.45 ui-monospace,monospace; }
           pre:empty { display:none; }
+          .hands-label { margin:12px 0 6px; color:#cbd5e1; font-size:12px; font-weight:750; }
+          .hands-actions { display:flex; flex-wrap:wrap; gap:7px; }
+          .hands-actions button { flex:1; min-width:82px; }
+          .action-preview { border-color:#92400e; background:#1c1917; color:#fed7aa; }
         `;
 
         const panel = document.createElement("section");
@@ -131,6 +135,7 @@ attachButton.addEventListener("click", async () => {
         close.textContent = "×";
         close.setAttribute("aria-label", "Close CG Companion");
         close.addEventListener("click", () => {
+          cancelTargetAction("Pending page action cancelled.");
           window.speechSynthesis?.cancel();
           host.remove();
         });
@@ -182,6 +187,26 @@ attachButton.addEventListener("click", async () => {
         stopSpeech.type = "button";
         stopSpeech.textContent = "Stop voice";
         stopSpeech.disabled = true;
+        const handsLabel = document.createElement("p");
+        handsLabel.className = "hands-label";
+        handsLabel.textContent = "Page actions · confirm before clicking";
+        const handsActions = document.createElement("div");
+        handsActions.className = "hands-actions";
+        const selectTargetButton = document.createElement("button");
+        selectTargetButton.type = "button";
+        selectTargetButton.textContent = "Select target";
+        const armClickButton = document.createElement("button");
+        armClickButton.type = "button";
+        armClickButton.textContent = "Arm click";
+        armClickButton.disabled = true;
+        const cancelActionButton = document.createElement("button");
+        cancelActionButton.type = "button";
+        cancelActionButton.textContent = "Cancel";
+        cancelActionButton.disabled = true;
+        const actionPreview = document.createElement("pre");
+        actionPreview.className = "action-preview";
+        actionPreview.hidden = true;
+
         const status = document.createElement("p");
         status.className = "status";
         status.setAttribute("role", "status");
@@ -189,6 +214,124 @@ attachButton.addEventListener("click", async () => {
         const output = document.createElement("pre");
 
         let pageContext = "";
+        let selectedElement: Element | null = null;
+        let selectionOverlay: HTMLDivElement | null = null;
+        let hoveredElement: Element | null = null;
+        let actionObserver: MutationObserver | null = null;
+        let selectionHandlers: {
+          pointermove: (event: PointerEvent) => void;
+          click: (event: MouseEvent) => void;
+          escape: (event: KeyboardEvent) => void;
+        } | null = null;
+        let armedHandlers: {
+          pointer: (event: PointerEvent | MouseEvent) => void;
+          click: (event: MouseEvent) => void;
+        } | null = null;
+        const savedOutlines = new Map<Element, { outline: string; outlineOffset: string }>();
+
+        const highlightElement = (element: Element) => {
+          const style = (element as HTMLElement).style;
+          if (!savedOutlines.has(element)) {
+            savedOutlines.set(element, { outline: style.outline, outlineOffset: style.outlineOffset });
+          }
+          style.outline = "3px solid #f59e0b";
+          style.outlineOffset = "2px";
+        };
+
+        const restoreOutline = (element: Element | null) => {
+          if (!element) return;
+          const saved = savedOutlines.get(element);
+          if (!saved) return;
+          const style = (element as HTMLElement).style;
+          style.outline = saved.outline;
+          style.outlineOffset = saved.outlineOffset;
+          savedOutlines.delete(element);
+        };
+
+        const findPageElement = (x: number, y: number) => {
+          return document.elementsFromPoint(x, y).find((element) =>
+            element !== selectionOverlay &&
+            !host.contains(element) &&
+            element !== document.documentElement &&
+            element !== document.body
+          ) || null;
+        };
+
+        const describeTarget = (element: Element) => {
+          const tag = element.tagName.toLowerCase();
+          const role = element.getAttribute("role") || "";
+          const type = element instanceof HTMLButtonElement || element instanceof HTMLInputElement
+            ? element.type
+            : element.getAttribute("type") || "";
+          const editable = element.matches("input, textarea, select, [contenteditable='true']") ||
+            Boolean(element.closest("[contenteditable='true']"));
+          const label = element.getAttribute("aria-label") ||
+            element.getAttribute("title") ||
+            (editable
+              ? "Editable or form control (value not read)"
+              : (element.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 120)) ||
+            "No visible label";
+          const isSubmit = (element instanceof HTMLButtonElement && element.type === "submit") ||
+            (element instanceof HTMLInputElement && (element.type === "submit" || element.type === "image"));
+          const inForm = Boolean(element.closest("form"));
+          const risk = isSubmit
+            ? "May submit a form"
+            : element instanceof HTMLAnchorElement
+              ? "May navigate to another page"
+              : inForm
+                ? "Inside a form; may change or submit data"
+                : "May trigger a page action";
+          let safeHref = "";
+          if (element instanceof HTMLAnchorElement) {
+            try {
+              const url = new URL(element.href);
+              safeHref = url.origin + url.pathname;
+            } catch {
+              safeHref = "Link destination unavailable";
+            }
+          }
+          return "Selected target: <" + tag + ">" +
+            (role ? "\\nRole: " + role : "") +
+            "\\nLabel: " + label +
+            (type ? "\\nType: " + type : "") +
+            (safeHref ? "\\nDestination: " + safeHref : "") +
+            "\\nRisk: " + risk;
+        };
+
+        const cleanupSelectionOverlay = () => {
+          if (selectionOverlay && selectionHandlers) {
+            selectionOverlay.removeEventListener("pointermove", selectionHandlers.pointermove, true);
+            selectionOverlay.removeEventListener("click", selectionHandlers.click, true);
+            document.removeEventListener("keydown", selectionHandlers.escape, true);
+          }
+          selectionOverlay?.remove();
+          selectionOverlay = null;
+          selectionHandlers = null;
+          restoreOutline(hoveredElement);
+          hoveredElement = null;
+        };
+
+        const cleanupArmedClick = () => {
+          if (!armedHandlers) return;
+          document.removeEventListener("pointerdown", armedHandlers.pointer, true);
+          document.removeEventListener("mousedown", armedHandlers.pointer, true);
+          document.removeEventListener("click", armedHandlers.click, true);
+          armedHandlers = null;
+        };
+
+        const cancelTargetAction = (message: string) => {
+          cleanupSelectionOverlay();
+          cleanupArmedClick();
+          restoreOutline(selectedElement);
+          selectedElement = null;
+          armClickButton.disabled = true;
+          cancelActionButton.disabled = true;
+          actionPreview.hidden = true;
+          actionPreview.textContent = "";
+          actionObserver?.disconnect();
+          actionObserver = null;
+          status.textContent = message;
+        };
         read.addEventListener("click", () => {
           const source = document.body;
           if (!source) {
@@ -273,8 +416,108 @@ attachButton.addEventListener("click", async () => {
           status.textContent = "Voice stopped.";
         });
 
+        selectTargetButton.addEventListener("click", () => {
+          cancelTargetAction("Previous target cleared.");
+          selectionOverlay = document.createElement("div");
+          selectionOverlay.setAttribute("aria-label", "Select a page element. The first click will not activate it.");
+          selectionOverlay.style.cssText = "position:fixed;inset:0;z-index:2147483646;background:rgba(59,130,246,.035);cursor:crosshair;touch-action:none;";
+          const onPointerMove = (event: PointerEvent) => {
+            const candidate = findPageElement(event.clientX, event.clientY);
+            if (!candidate || candidate === hoveredElement) return;
+            restoreOutline(hoveredElement);
+            hoveredElement = candidate;
+            highlightElement(candidate);
+          };
+          const onSelectClick = (event: MouseEvent) => {
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            const candidate = findPageElement(event.clientX, event.clientY);
+            if (!candidate) {
+              status.textContent = "Choose a visible page element, not the page background.";
+              return;
+            }
+            const interactive = candidate.closest("a, button, input, select, textarea, [role='button'], [role='link'], [onclick]");
+            selectedElement = interactive && !host.contains(interactive) ? interactive : candidate;
+            cleanupSelectionOverlay();
+            highlightElement(selectedElement);
+            armClickButton.disabled = false;
+            cancelActionButton.disabled = false;
+            actionPreview.textContent = describeTarget(selectedElement) +
+              "\\n\\nThe first click was blocked. Click Arm click, then click the highlighted target again to confirm.";
+            actionPreview.hidden = false;
+            status.textContent = "Target selected. No page action has been triggered.";
+          };
+          const onEscape = (event: KeyboardEvent) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            cancelTargetAction("Selection cancelled. The page was not clicked.");
+          };
+          selectionHandlers = { pointermove: onPointerMove, click: onSelectClick, escape: onEscape };
+          selectionOverlay.addEventListener("pointermove", onPointerMove, true);
+          selectionOverlay.addEventListener("click", onSelectClick, true);
+          document.addEventListener("keydown", onEscape, true);
+          document.documentElement.append(selectionOverlay);
+          actionObserver = new MutationObserver(() => {
+            if (!host.isConnected) cancelTargetAction("CG Companion was removed; pending page action cancelled.");
+          });
+          actionObserver.observe(document.documentElement, { childList: true, subtree: true });
+          cancelActionButton.disabled = false;
+          status.textContent = "Move over a page element and click once to select it. That first click will be blocked.";
+        });
+
+        armClickButton.addEventListener("click", () => {
+          if (!selectedElement || !selectedElement.isConnected) {
+            cancelTargetAction("The selected target is no longer available.");
+            return;
+          }
+          cleanupArmedClick();
+          armClickButton.disabled = true;
+          status.textContent = "Armed. Click the highlighted target again to confirm; other page clicks are blocked.";
+          const isSelectedTarget = (target: EventTarget | null) =>
+            selectedElement !== null &&
+            target instanceof Node &&
+            (target === selectedElement || selectedElement.contains(target));
+          const guardPointer = (event: PointerEvent | MouseEvent) => {
+            if (event.target instanceof Node && host.contains(event.target)) return;
+            if (isSelectedTarget(event.target)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            status.textContent = "Only the highlighted target is armed. Click it again or Cancel.";
+          };
+          const guardClick = (event: MouseEvent) => {
+            if (event.target instanceof Node && host.contains(event.target)) return;
+            if (isSelectedTarget(event.target)) {
+              cleanupArmedClick();
+              restoreOutline(selectedElement);
+              selectedElement = null;
+              cancelActionButton.disabled = true;
+              actionPreview.textContent += "\\n\\nConfirmed. The page received your real click.";
+              status.textContent = "Click confirmed. The page received the action.";
+              actionObserver?.disconnect();
+              actionObserver = null;
+              return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            status.textContent = "Only the highlighted target is armed. Click it again or Cancel.";
+          };
+          armedHandlers = { pointer: guardPointer, click: guardClick };
+          document.addEventListener("pointerdown", guardPointer, true);
+          document.addEventListener("mousedown", guardPointer, true);
+          document.addEventListener("click", guardClick, true);
+        });
+
+        cancelActionButton.addEventListener("click", () => {
+          cancelTargetAction("Page action cancelled. The selected element was not clicked.");
+        });
+
         actions.append(read, copy, selection, speak, stopSpeech);
-        body.append(message, actions, status, output);
+        handsActions.append(selectTargetButton, armClickButton, cancelActionButton);
+        body.append(message, actions, handsLabel, handsActions, status, output, actionPreview);
         panel.append(header, body);
         shadow.append(style, panel);
         document.documentElement.append(host);
