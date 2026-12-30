@@ -50,17 +50,28 @@ async function openExtensionPopup(browser, page, extension) {
   return (await targetPromise).asPage();
 }
 
-async function waitForNewPage(browser, previousPages, previousTargets, matchesUrl, timeoutMs = 10000) {
+async function waitForNewPage(
+  browser,
+  previousPages,
+  previousTargets,
+  previousBlankPages,
+  previousBlankTargets,
+  matchesUrl,
+  timeoutMs = 10000,
+) {
   const deadline = Date.now() + timeoutMs;
   let lastSnapshot = [];
   while (Date.now() < deadline) {
     for (const candidate of await browser.pages()) {
-      if (previousPages.has(candidate)) continue;
+      const existedBefore = previousPages.has(candidate);
+      const wasBlankBefore = previousBlankPages.has(candidate);
+      if (existedBefore && !wasBlankBefore) continue;
       const url = candidate.url();
-      // Vivaldi can expose a newly opened tab as "nullblank" before the
-      // requested URL commits; other Chromium forks use about:blank. Return
-      // only a genuinely new page; the caller verifies the exact final URL.
-      if (matchesUrl(url) || url === "about:blank" || url === "nullblank") return candidate;
+      // Vivaldi may navigate a pre-existing blank tab instead of creating a
+      // new page object. Accept that tab only after it reaches the expected
+      // fixture origin; the caller still checks the exact final URL.
+      if (matchesUrl(url) && (!existedBefore || wasBlankBefore)) return candidate;
+      if (!existedBefore && (url === "about:blank" || url === "nullblank")) return candidate;
     }
 
     // Some Chromium forks expose extension-opened tabs as CDP targets before
@@ -77,14 +88,19 @@ async function waitForNewPage(browser, previousPages, previousTargets, matchesUr
       })() : "blank" };
     });
     for (const target of pageTargets) {
-      // Existing targets can still match the fixture URL. Only a target that
-      // did not exist before the click can represent the newly opened tab.
-      if (previousTargets.has(target)) continue;
+      const existedBefore = previousTargets.has(target);
+      const wasBlankBefore = previousBlankTargets.has(target);
+      if (existedBefore && !wasBlankBefore) continue;
       let url = "";
       try { url = target.url(); } catch {}
-      if (!matchesUrl(url) && url !== "about:blank" && url !== "nullblank") continue;
-      const candidate = await target.page();
-      if (candidate && !candidate.isClosed()) return candidate;
+      if (matchesUrl(url) && (!existedBefore || wasBlankBefore)) {
+        const candidate = await target.page();
+        if (candidate && !candidate.isClosed()) return candidate;
+      }
+      if (!existedBefore && (url === "about:blank" || url === "nullblank")) {
+        const candidate = await target.page();
+        if (candidate && !candidate.isClosed()) return candidate;
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -450,6 +466,17 @@ try {
   // some Chromium forks do not surface that event for tabs opened by extensions.
   const pagesBeforeOpen = new Set(await browser.pages());
   const targetsBeforeOpen = new Set(browser.targets());
+  const previousBlankPages = new Set(
+    [...pagesBeforeOpen].filter((candidate) => ["about:blank", "nullblank"].includes(candidate.url())),
+  );
+  const previousBlankTargets = new Set(
+    [...targetsBeforeOpen].filter((target) => {
+      if (target.type() !== "page") return false;
+      let url = "";
+      try { url = target.url(); } catch {}
+      return url === "about:blank" || url === "nullblank";
+    }),
+  );
   await page.bringToFront();
   await page.waitForFunction(
     () => document.visibilityState === "visible" && document.hasFocus(),
@@ -462,6 +489,8 @@ try {
     browser,
     pagesBeforeOpen,
     targetsBeforeOpen,
+    previousBlankPages,
+    previousBlankTargets,
     (url) => url.startsWith(fixtureOrigin),
   );
   await openedTab.waitForFunction((expectedUrl) => location.href === expectedUrl, { timeout: 10000 }, fixtureUrl);
