@@ -164,6 +164,21 @@ async function captureFullPage(tab: Awaited<ReturnType<typeof getActiveTab>>): P
     stage = "capturing the first viewport";
     const firstData = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
     const firstImage = await loadImage(firstData);
+    const logTilePixels = (label: string, image: HTMLImageElement, scrollX: number, scrollY: number) => {
+      const diagnostic = document.createElement("canvas");
+      diagnostic.width = image.naturalWidth;
+      diagnostic.height = image.naturalHeight;
+      const diagnosticContext = diagnostic.getContext("2d");
+      if (!diagnosticContext) return;
+      diagnosticContext.drawImage(image, 0, 0);
+      const x = Math.floor(image.naturalWidth / 2);
+      const ys = [0.1, 0.25, 0.5, 0.75, 0.9].map((fraction) =>
+        Array.from(diagnosticContext.getImageData(x, Math.floor(image.naturalHeight * fraction), 1, 1).data));
+      console.info("[CG full-page tile]", JSON.stringify({
+        label, scrollX, scrollY, width: image.naturalWidth, height: image.naturalHeight, samples: ys,
+      }));
+    };
+    logTilePixels("first", firstImage, 0, 0);
     const scale = firstImage.naturalWidth / dimensions.viewportWidth;
     const scaleY = firstImage.naturalHeight / dimensions.viewportHeight;
     if (!Number.isFinite(scale) || scale <= 0 || !Number.isFinite(scaleY) || scaleY <= 0) {
@@ -202,6 +217,7 @@ async function captureFullPage(tab: Awaited<ReturnType<typeof getActiveTab>>): P
       stage = "capturing page tile " + (index + 1) + " of " + plan.tiles.length;
       const data = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
       const image = await loadImage(data);
+      logTilePixels("tile-" + (index + 1), image, actual.x, actual.y);
       if (Math.abs(image.naturalWidth / plan.viewportWidth - plan.scale) > 0.02
         || Math.abs(image.naturalHeight / plan.viewportHeight - plan.scaleY) > 0.02) {
         throw new Error("The browser screenshot dimensions changed during capture.");
