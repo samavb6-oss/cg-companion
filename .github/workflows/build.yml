@@ -105,6 +105,22 @@ jobs:
       - name: Test Chromium extension in a real browser
         run: xvfb-run -a node scripts/browser-smoke.mjs
 
+      - name: Install Google Chrome stable for compatibility tests
+        run: |
+          set -euo pipefail
+          CHROME_DEB="${RUNNER_TEMP}/google-chrome-stable.deb"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb" \
+            --output "${CHROME_DEB}"
+          sudo apt-get update
+          sudo apt-get install -y "${CHROME_DEB}"
+          google-chrome --version
+
+      - name: Test Google Chrome extension in a real browser
+        env:
+          CG_BROWSER_EXECUTABLE_PATH: /usr/bin/google-chrome
+        run: xvfb-run -a node scripts/browser-smoke.mjs
+
       - name: Lint Firefox extension with Mozilla web-ext
         run: npx --yes web-ext@10 lint --source-dir .output/firefox-mv2
 
