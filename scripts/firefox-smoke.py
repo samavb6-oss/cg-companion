@@ -313,8 +313,22 @@ def main() -> None:
         url_entry = panel_shadow.find_element(By.ID, "cg-url-entry")
         url_entry.send_keys("javascript:alert(1)")
         panel_shadow.find_element(By.ID, "cg-preview-url").click()
-        if panel_shadow.find_element(By.ID, "cg-open-url").is_displayed():
-            raise AssertionError(f"{browser_name} exposed an unsafe javascript: URL.")
+        rejected_link_state = driver.execute_script(
+            """
+            const link = arguments[0];
+            return {
+              hidden: link.hidden,
+              hasHref: link.hasAttribute("href"),
+              href: link.getAttribute("href"),
+              computedDisplay: getComputedStyle(link).display,
+            };
+            """,
+            panel_shadow.find_element(By.ID, "cg-open-url"),
+        )
+        if not rejected_link_state["hidden"] or rejected_link_state["hasHref"] or rejected_link_state["href"]:
+            raise AssertionError(
+                f"{browser_name} exposed an unsafe javascript: URL: {rejected_link_state}"
+            )
         if "Only HTTP and HTTPS URLs are allowed." not in panel_shadow.find_element(By.CSS_SELECTOR, ".status").text:
             raise AssertionError(f"{browser_name} did not explain the rejected URL scheme.")
         url_entry.clear()
