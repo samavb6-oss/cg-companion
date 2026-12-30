@@ -297,18 +297,10 @@ try {
   const cancelPage = await cancelTarget.asPage();
   await cancelPage.waitForSelector("#status");
   await page.waitForSelector("#cg-companion-selection-overlay");
-  await cancelPage.evaluate(async () => {
-    const sourceTabId = Number(new URL(location.href).searchParams.get("tabId"));
-    if (!Number.isInteger(sourceTabId) || sourceTabId < 0) throw new Error("Missing source tab ID.");
-    await chrome.scripting.executeScript({
-      target: { tabId: sourceTabId },
-      func: () => document.dispatchEvent(new KeyboardEvent("keydown", {
-        key: "Escape",
-        bubbles: true,
-        cancelable: true,
-      })),
-    });
-  });
+  // Deliver a real Escape keypress to the source page, just as a user would.
+  await page.bringToFront();
+  await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus(), { timeout: 10000 });
+  await page.keyboard.press("Escape");
   await cancelPage.waitForFunction(() => /cancelled/i.test(document.querySelector("#status")?.textContent || ""), { timeout: 10000 });
   await cancelPage.waitForFunction(() => document.visibilityState === "visible", { timeout: 10000 });
   await page.waitForFunction(() => !document.getElementById("cg-companion-selection-overlay"));
