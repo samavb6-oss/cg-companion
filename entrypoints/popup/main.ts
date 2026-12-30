@@ -19,40 +19,19 @@ async function getActiveTab() {
   const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
   let tab = activeTab;
 
-  // Puppeteer opens extension action popups as temporary extension pages.
-  // In that test-only shape, resolve the most recently focused normal page tab.
-  // Do not fall back from browser-internal pages or another website.
-  if (!tab || tab.url?.startsWith(browser.runtime.getURL(""))) {
-    // Extension action popups can have no active webpage tab in their own
-    // temporary window. In that case, find the most recently used HTTP(S)
-    // tab across windows so activeTab can target the page that opened us.
-    // The action popup can be represented as a separate active tab by
-    // automation/browser implementations. Query all tabs: activeTab exposes
-    // the invoked webpage's URL only for the tab that received the grant.
-    const candidates = await browser.tabs.query({});
+  // The activeTab grant can expose a tab ID before Chromium exposes its URL.
+  // Use the temporary host permission by injecting into that exact active tab;
+  // page-context collection validates and sanitizes the URL in the page itself.
+  if (!tab?.id || tab.url?.startsWith(browser.runtime.getURL(""))) {
+    const candidates = await browser.tabs.query({ active: true });
     tab = candidates
-      .filter((candidate) => candidate.id && candidate.url && /^https?:/.test(candidate.url))
+      .filter((candidate) => candidate.id && !candidate.url?.startsWith(browser.runtime.getURL("")))
       .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
   }
 
-  if (!tab?.id || !tab.url || !/^https?:/.test(tab.url)) {
-    // Keep diagnostics privacy-safe: never include tab URLs, titles, or page content.
-    const activeCandidates = await browser.tabs.query({ active: true });
-    const diagnostics = activeCandidates.map((candidate) => ({
-      hasId: Boolean(candidate.id),
-      hasUrl: Boolean(candidate.url),
-      protocol: candidate.url ? (() => {
-        try { return new URL(candidate.url).protocol; } catch { return "invalid"; }
-      })() : "unavailable",
-    }));
-    throw new Error(
-      "Open a regular webpage first. Browser-internal pages cannot be accessed. " +
-      "(active candidates: " + diagnostics.length + "; " +
-      JSON.stringify(diagnostics) + ")",
-    );
+  if (!tab?.id) {
+    throw new Error("Open a regular webpage first. Browser-internal pages cannot be accessed.");
   }
-  titleNode.textContent = tab.title || "Current webpage";
-  urlNode.textContent = sanitizePageUrl(tab.url);
   return tab;
 }
 
@@ -68,7 +47,10 @@ async function readPage() {
   });
   const page = results[0]?.result;
   if (!page) throw new Error("The page did not return readable content.");
-  const formatted = "TITLE: " + page.title + "\nURL: " + page.url + "\n\n" + page.text;
+  const safeUrl = sanitizePageUrl(page.url);
+  titleNode.textContent = page.title || "Current webpage";
+  urlNode.textContent = safeUrl;
+  const formatted = "TITLE: " + page.title + "\nURL: " + safeUrl + "\n\n" + page.text;
   contextNode.textContent = formatted;
   contextNode.hidden = false;
   copyButton.disabled = false;
