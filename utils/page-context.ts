@@ -6,7 +6,7 @@
  */
 export function collectPageContext() {
   const source = document.body;
-  const safeUrl = \`\${location.origin}\${location.pathname}\`;
+  const safeUrl = location.origin + location.pathname;
   if (!source) {
     return { title: document.title, url: safeUrl, text: "" };
   }
@@ -21,8 +21,6 @@ export function collectPageContext() {
     .trim()
     .slice(0, 12000);
 
-  // Read accessibility labels and captions for charts/images without fetching
-  // resources, reading pixel data, or exposing image URLs/query parameters.
   const visualLabels: string[] = [];
   const seenLabels = new Set<string>();
   const addLabel = (value: string | null | undefined) => {
