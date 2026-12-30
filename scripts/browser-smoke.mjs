@@ -545,24 +545,17 @@ try {
   await page.triggerExtensionAction(extension);
   const fullPagePopup = await (await fullPagePopupTargetPromise).asPage();
   await fullPagePopup.waitForSelector("#capture-full-page");
-  const fullPageTargetPromise = browser.waitForTarget(
-    (target) => target.type() === "page"
-      && target.url().startsWith("chrome-extension://" + extension.id + "/region-capture.html")
-      && target.url().includes("mode=fullpage"),
-    { timeout: 10000 },
-  );
   await fullPagePopup.click("#capture-full-page");
-  const fullPagePage = await (await fullPageTargetPromise).asPage();
   try {
-    await fullPagePage.waitForFunction(
+    await fullPagePopup.waitForFunction(
       () => /Full page captured locally/.test(document.querySelector("#status")?.textContent || ""),
       { timeout: 20000 },
     );
   } catch {
-    const status = await fullPagePage.$eval("#status", (node) => node.textContent || "");
+    const status = await fullPagePopup.$eval("#status", (node) => node.textContent || "");
     throw new Error("Full-page capture did not finish. Status: " + status);
   }
-  const fullPageResult = await fullPagePage.$eval("#preview", (node) => {
+  const fullPageResult = await fullPagePopup.$eval("#preview", (node) => {
     const image = node;
     const canvas = document.createElement("canvas");
     canvas.width = image.naturalWidth;
