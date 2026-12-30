@@ -409,10 +409,27 @@ def main() -> None:
 
         driver.switch_to.window(driver.window_handles[-1])
         driver.find_element(By.ID, "capture").click()
-        wait.until(
-            lambda d: d.find_element(By.ID, "preview").is_displayed()
-            and (d.find_element(By.ID, "preview").get_attribute("src") or "").startswith("data:image/png")
-        )
+        try:
+            wait.until(
+                lambda d: d.find_element(By.ID, "preview").is_displayed()
+                and (d.find_element(By.ID, "preview").get_attribute("src") or "").startswith("data:image/png")
+            )
+        except Exception as error:
+            diagnostic = driver.execute_script(
+                """
+                const image = document.querySelector("#preview");
+                return {
+                  url: location.href,
+                  title: document.title,
+                  status: document.querySelector("#status")?.textContent || "",
+                  previewHidden: Boolean(image?.hidden),
+                  previewSrc: image?.getAttribute("src") || "",
+                  previewDisplay: image ? getComputedStyle(image).display : null,
+                  handles: window.name,
+                };
+                """
+            )
+            raise AssertionError(f"{browser_name} visible-tab capture did not produce a PNG preview: {diagnostic}") from error
         screenshot_pixel = driver.execute_script(
             """
             const image = document.querySelector("#preview");
