@@ -13,6 +13,7 @@ const fixture = `<!doctype html>
   <main>
     <h1>Browser integration fixture</h1>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
+    <button id="safe-action" type="button" onclick="window.fixtureActionCount = (window.fixtureActionCount || 0) + 1">Confirm click target</button>
     <form><label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
       <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
       <button type="button">Form action</button>
@@ -201,6 +202,26 @@ try {
   assert.ok(speechState.afterStart.includes("Voice playback queued locally"));
   assert.equal(speechState.afterStop, "Voice stopped.");
   console.log("PASS: floating panel starts native speech output and stops it on request.");
+
+  await page.evaluate(() => {
+    const root = document.getElementById("cg-companion-root");
+    root?.shadowRoot?.querySelector("#cg-select-target")?.click();
+  });
+  await page.click("#safe-action");
+  await page.waitForFunction(() =>
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-action-preview")?.textContent?.includes("Selected target: <button>")
+  );
+  assert.equal(await page.evaluate(() => window.fixtureActionCount || 0), 0);
+  await page.evaluate(() => {
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-arm-click")?.click();
+  });
+  await page.click("#safe-action");
+  await page.waitForFunction(() => window.fixtureActionCount === 1);
+  const actionStatus = await page.evaluate(() =>
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent || ""
+  );
+  assert.ok(actionStatus.includes("Click confirmed"));
+  console.log("PASS: first page click is blocked; the selected target receives a real click only after arming and a second click.");
 
   await page.evaluate(() => {
     const root = document.getElementById("cg-companion-root");
