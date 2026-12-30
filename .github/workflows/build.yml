@@ -121,6 +121,47 @@ jobs:
           CG_BROWSER_EXECUTABLE_PATH: /usr/bin/google-chrome
         run: xvfb-run -a node scripts/browser-smoke.mjs
 
+      - name: Install Brave, Vivaldi and Microsoft Edge for compatibility tests
+        run: |
+          set -euo pipefail
+          sudo install -d -m 0755 /usr/share/keyrings
+          sudo curl --fail --silent --show-error --location --retry 3 \
+            https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg \
+            --output /usr/share/keyrings/brave-browser-archive-keyring.gpg
+          sudo curl --fail --silent --show-error --location --retry 3 \
+            https://brave-browser-apt-release.s3.brave.com/brave-browser.sources \
+            --output /etc/apt/sources.list.d/brave-browser-release.sources
+          curl --fail --silent --show-error --location --retry 3 \
+            https://packages.microsoft.com/keys/microsoft.asc \
+            | gpg --dearmor \
+            | sudo tee /usr/share/keyrings/microsoft-edge.gpg > /dev/null
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge stable main" \
+            | sudo tee /etc/apt/sources.list.d/microsoft-edge.list > /dev/null
+          VIVALDI_DEB="${RUNNER_TEMP}/vivaldi-stable.deb"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://downloads.vivaldi.com/stable/vivaldi-stable_amd64.deb \
+            --output "${VIVALDI_DEB}"
+          sudo apt-get update
+          sudo apt-get install -y brave-browser microsoft-edge-stable "${VIVALDI_DEB}"
+          brave-browser --version
+          vivaldi --version
+          microsoft-edge-stable --version
+
+      - name: Test Brave extension in a real browser
+        env:
+          CG_BROWSER_EXECUTABLE_PATH: /usr/bin/brave-browser
+        run: xvfb-run -a node scripts/browser-smoke.mjs
+
+      - name: Test Vivaldi extension in a real browser
+        env:
+          CG_BROWSER_EXECUTABLE_PATH: /usr/bin/vivaldi
+        run: xvfb-run -a node scripts/browser-smoke.mjs
+
+      - name: Test Microsoft Edge extension in a real browser
+        env:
+          CG_BROWSER_EXECUTABLE_PATH: /usr/bin/microsoft-edge-stable
+        run: xvfb-run -a node scripts/browser-smoke.mjs
+
       - name: Lint Firefox extension with Mozilla web-ext
         run: npx --yes web-ext@10 lint --source-dir .output/firefox-mv2
 
