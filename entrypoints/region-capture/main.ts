@@ -3,6 +3,7 @@ import { cropScreenshotToSelection, type SelectionRect } from "../../utils/crop-
 
 const statusNode = document.querySelector<HTMLElement>("#status")!;
 const previewNode = document.querySelector<HTMLImageElement>("#preview")!;
+const copyScreenshotButton = document.querySelector<HTMLButtonElement>("#copy-screenshot")!;
 const params = new URLSearchParams(location.search);
 const sourceTabId = Number(params.get("tabId"));
 
@@ -106,7 +107,8 @@ async function run() {
     const cropped = await cropScreenshotToSelection(screenshot, selection);
     previewNode.src = cropped;
     previewNode.hidden = false;
-    statusNode.textContent = "Selected region captured and cropped locally. Nothing was sent to a server.";
+    copyScreenshotButton.disabled = false;
+    statusNode.textContent = "Selected region captured and cropped locally. Copy it to paste into ChatGPT when you are ready.";
   } finally {
     // Return focus to the persistent extension page after success, cancellation,
     // or capture failure so the user can see the result or retry instructions.
@@ -119,6 +121,24 @@ async function run() {
     }
   }
 }
+
+copyScreenshotButton.addEventListener("click", async () => {
+  try {
+    if (previewNode.hidden || !previewNode.src.startsWith("data:image/png")) {
+      throw new Error("Capture a region first.");
+    }
+    const response = await fetch(previewNode.src);
+    if (!response.ok) throw new Error("Could not prepare the selected image.");
+    const imageBlob = await response.blob();
+    if (imageBlob.type !== "image/png") throw new Error("The selected image is not a PNG.");
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": imageBlob })]);
+    statusNode.textContent = "Selected region copied as an image. Open ChatGPT and press Ctrl+V. Nothing was uploaded by CG Companion.";
+  } catch (error) {
+    statusNode.textContent = error instanceof Error
+      ? error.message + " You can still save the preview image and attach it manually."
+      : "Could not copy the selected image. You can still save the preview image and attach it manually.";
+  }
+});
 
 run().catch((error: unknown) => {
   statusNode.textContent = error instanceof Error ? error.message : "Could not capture the selected region.";
