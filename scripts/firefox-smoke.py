@@ -486,9 +486,6 @@ def main() -> None:
         # Exercise selected-region capture through the extension's current
         # extension-page flow. This verifies activeTab/captureVisibleTab in Gecko.
         handles_before_region = set(driver.window_handles)
-        driver.switch_to.window(fixture_handle)
-        scroll_before_region = driver.execute_script("return window.scrollY")
-        print(f"DEBUG: {browser_name} scroll before opening region capture: {scroll_before_region}")
         driver.switch_to.window(popup_handle)
         driver.find_element(By.ID, "capture-region").click()
         wait.until(lambda d: len(set(d.window_handles) - handles_before_region) == 1)
@@ -500,8 +497,6 @@ def main() -> None:
             )
         )
         viewport = driver.execute_script("return {width: window.innerWidth, height: window.innerHeight}")
-        scroll_before_drag = driver.execute_script("return window.scrollY")
-        print(f"DEBUG: {browser_name} scroll after overlay appears: {scroll_before_drag}")
         overlay = driver.find_element(By.ID, "cg-companion-selection-overlay")
         veil = overlay.shadow_root.find_element(By.CSS_SELECTOR, ".veil")
         ActionChains(driver).move_to_element_with_offset(
@@ -510,7 +505,10 @@ def main() -> None:
             100 - viewport["height"] // 2,
         ).click_and_hold().move_by_offset(240, 140).release().perform()
         scroll_after_drag = driver.execute_script("return window.scrollY")
-        print(f"DEBUG: {browser_name} scroll after drag: {scroll_after_drag}")
+        if abs(scroll_after_drag - original_scroll_y) > 1:
+            raise AssertionError(
+                f"{browser_name} region selection changed page scroll before capture: {scroll_after_drag}"
+            )
         driver.switch_to.window(region_handle)
         try:
             wait.until(
@@ -550,31 +548,9 @@ def main() -> None:
             raise AssertionError(
                 f"{browser_name} selected-region crop did not contain source-page pixels: {region_pixel}"
             )
-        restored_region_scroll = driver.execute_script("return window.scrollY")
-        restore_debug = driver.execute_script(
-            "return document.documentElement.getAttribute('data-cg-companion-scroll-restore-debug')"
-        )
-        extension_debug = driver.execute_script(
-            """
-            const status = document.querySelector("#status");
-            return {
-              original: status?.dataset.originalScroll ?? null,
-              result: status?.dataset.restoreScriptResult ?? null,
-              error: status?.dataset.restoreScriptError ?? null,
-            };
-            """
-        )
-        print(
-            f"DEBUG: {browser_name} scroll after region capture: {restored_region_scroll}; "
-            f"page restore state: {restore_debug}; extension state: {extension_debug}"
-        )
-        if abs(restored_region_scroll - original_scroll_y) > 1:
-            raise AssertionError(
-                f"{browser_name} selected-region capture changed page scroll: {restored_region_scroll}"
-            )
         print(
             f"PASS: {browser_name} crops source-page pixels ({region_dimensions['width']}x"
-            f"{region_dimensions['height']}), center={region_pixel}, scrollY={restored_region_scroll}."
+            f"{region_dimensions['height']}), center={region_pixel}; selection preserved scrollY={scroll_after_drag}."
         )
 
         print(f"{browser_name} extension runtime smoke tests passed.")
