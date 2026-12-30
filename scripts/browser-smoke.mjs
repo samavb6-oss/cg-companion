@@ -47,7 +47,9 @@ try {
   const page = await browser.newPage();
   await page.goto(fixtureUrl, { waitUntil: "domcontentloaded" });
   await page.bringToFront();
+  await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
   console.log(`Loaded and focused fixture page: ${page.url()}`);
+  console.log("Fixture tab focus verified before invoking the extension.");
 
   const popupTargetPromise = browser.waitForTarget(
     (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
