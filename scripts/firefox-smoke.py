@@ -481,65 +481,6 @@ def main() -> None:
         driver.switch_to.window(fixture_handle)
         wait.until(lambda d: abs(d.execute_script("return window.scrollY") - original_scroll_y) <= 1)
         print(f"PASS: {browser_name} full-page capture stitched three colour bands ({full_page_result['width']}x{full_page_result['height']}), suppressed the fixed header, and restored scrollY={original_scroll_y}.")
-        # Verify the complete Gecko full-page capture path and exact page restoration.
-        driver.switch_to.window(fixture_handle)
-        driver.execute_script("window.scrollTo(0, 123)")
-        original_scroll_y = driver.execute_script("return window.scrollY")
-        driver.switch_to.window(driver.window_handles[-1])
-        popup_handle = driver.current_window_handle
-        handles_before = set(driver.window_handles)
-        driver.find_element(By.ID, "capture-full-page").click()
-        wait.until(lambda d: len(d.window_handles) == len(handles_before) + 1)
-        capture_handle = next(handle for handle in driver.window_handles if handle not in handles_before)
-        driver.switch_to.window(capture_handle)
-        wait.until(
-            lambda d: "Full page captured locally" in d.find_element(By.ID, "status").text
-            or (
-                d.find_element(By.ID, "status").text
-                and not d.find_element(By.ID, "status").text.startswith(("Preparing a bounded", "Capturing page tiles"))
-            ),
-            message=f"{browser_name} full-page capture did not settle.",
-        )
-        full_page_status = driver.find_element(By.ID, "status").text
-        if "Full page captured locally" not in full_page_status:
-            raise AssertionError(f"{browser_name} full-page capture failed: {full_page_status}")
-        full_page_pixels = driver.execute_script(
-            """
-            const image = document.querySelector("#preview");
-            const canvas = document.createElement("canvas");
-            canvas.width = image.naturalWidth;
-            canvas.height = image.naturalHeight;
-            const context = canvas.getContext("2d");
-            if (!context) throw new Error("Could not inspect the Gecko stitched image.");
-            context.drawImage(image, 0, 0);
-            const x = Math.floor(image.naturalWidth / 2);
-            const scale = image.naturalHeight / 1800;
-            const sample = (cssY) => Array.from(context.getImageData(x, Math.round(cssY * scale), 1, 1).data);
-            return {
-              width: image.naturalWidth,
-              height: image.naturalHeight,
-              top: sample(10),
-              magenta: sample(200),
-              green: sample(1100),
-              blue: sample(1600),
-            };
-            """
-        )
-        if full_page_pixels["height"] <= 1500:
-            raise AssertionError(f"{browser_name} full-page image is truncated: {full_page_pixels}")
-        if not (full_page_pixels["top"][0] > 180 and full_page_pixels["top"][2] > 120):
-            raise AssertionError(f"{browser_name} fixed header was not suppressed: {full_page_pixels['top']}")
-        if not (full_page_pixels["magenta"][0] > 180 and full_page_pixels["magenta"][2] > 120):
-            raise AssertionError(f"{browser_name} top colour band was not stitched: {full_page_pixels['magenta']}")
-        if not (full_page_pixels["green"][1] > 120 and full_page_pixels["green"][0] < 80):
-            raise AssertionError(f"{browser_name} middle colour band was not stitched: {full_page_pixels['green']}")
-        if not (full_page_pixels["blue"][2] > 120 and full_page_pixels["blue"][0] < 80):
-            raise AssertionError(f"{browser_name} bottom colour band was not stitched: {full_page_pixels['blue']}")
-        driver.switch_to.window(fixture_handle)
-        wait.until(lambda d: abs(d.execute_script("return window.scrollY") - original_scroll_y) <= 1)
-        print(f"PASS: {browser_name} full-page capture stitched three colour bands, suppressed the fixed header, and restored scrollY={original_scroll_y}.")
-        driver.switch_to.window(capture_handle)
-        driver.close()
         driver.switch_to.window(popup_handle)
         print(f"{browser_name} extension runtime smoke tests passed.")
     finally:
