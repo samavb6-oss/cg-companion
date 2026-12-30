@@ -40,16 +40,18 @@ try {
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
 
-  const extension = await browser.installExtension(extensionPath);
-  assert.ok(extension.id, "Chromium should install the unpacked extension.");
-  console.log(`Installed ${extension.name} (${extension.id}); browser ${browser.version()}.`);
-
   const page = await browser.newPage();
   await page.goto(fixtureUrl, { waitUntil: "domcontentloaded" });
   await page.bringToFront();
   await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
   console.log(`Loaded and focused fixture page: ${page.url()}`);
   console.log("Fixture tab focus verified before invoking the extension.");
+
+  // Install after the fixture tab exists, matching Puppeteer's documented
+  // activeTab smoke-test sequence (navigate first, install, then trigger).
+  const extension = await browser.installExtension(extensionPath);
+  assert.ok(extension.id, "Chromium should install the unpacked extension.");
+  console.log(`Installed ${extension.name} (${extension.id}); browser ${browser.version()}.`);
 
   const popupTargetPromise = browser.waitForTarget(
     (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
