@@ -131,10 +131,11 @@ async function run() {
             };
             writeDebug();
             const restoreWhenVisible = () => {
-              debug.phase = "visibility-" + document.visibilityState;
+              debug.phase = "visibility-" + document.visibilityState + "-focus-" + document.hasFocus();
               writeDebug();
-              if (document.visibilityState !== "visible") return;
+              if (document.visibilityState !== "visible" && !document.hasFocus()) return;
               document.removeEventListener("visibilitychange", restoreWhenVisible);
+              window.removeEventListener("focus", restoreWhenVisible);
               const root = document.documentElement;
               const body = document.body;
               const rootBehavior = root.style.scrollBehavior;
@@ -150,6 +151,7 @@ async function run() {
               writeDebug();
             };
             document.addEventListener("visibilitychange", restoreWhenVisible);
+            window.addEventListener("focus", restoreWhenVisible);
             return debug;
           },
         });
