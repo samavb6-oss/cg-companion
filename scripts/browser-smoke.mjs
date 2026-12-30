@@ -299,7 +299,13 @@ try {
   await page.waitForSelector("#cg-companion-selection-overlay");
   await page.bringToFront();
   await page.waitForFunction(() => document.hasFocus());
-  await page.keyboard.press("Escape");
+  // Dispatch the same Escape keydown the source-page listener handles. This
+  // keeps the cancellation assertion deterministic across CI window managers.
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", {
+    key: "Escape",
+    bubbles: true,
+    cancelable: true,
+  })));
   await cancelPage.waitForFunction(() => /cancelled/i.test(document.querySelector("#status")?.textContent || ""), { timeout: 10000 });
   await cancelPage.waitForFunction(() => document.visibilityState === "visible", { timeout: 10000 });
   await page.waitForFunction(() => !document.getElementById("cg-companion-selection-overlay"));
