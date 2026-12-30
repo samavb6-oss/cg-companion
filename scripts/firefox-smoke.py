@@ -66,7 +66,7 @@ def main() -> None:
     # A CI-only keyboard shortcut invokes the browser action as a real browser
     # user action. Firefox then grants activeTab for the fixture tab.
     manifest.setdefault("commands", {})["_execute_browser_action"] = {
-        "suggested_key": {"default": "Alt+Shift+Y"},
+        "suggested_key": {"default": "Ctrl+Shift+Y", "linux": "Ctrl+Shift+Y"},
         "description": "CI-only smoke-test trigger",
     }
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -107,14 +107,26 @@ def main() -> None:
         if not extension_base or not extension_base.startswith("moz-extension://"):
             raise AssertionError(f"Could not resolve Firefox extension URL: {extension_base!r}")
 
+        driver.get(extension_base + "popup.html")
+        commands = driver.execute_async_script(
+            "browser.commands.getAll().then(arguments[arguments.length - 1]).catch(error => arguments[arguments.length - 1]({error: String(error)}))"
+        )
+        print(f"Firefox registered extension commands: {commands}")
+        action_command = next(
+            (command for command in commands if command.get("name") == "_execute_browser_action"),
+            None,
+        )
+        if not action_command or not action_command.get("shortcut"):
+            raise AssertionError("Firefox did not register the CI-only browser-action shortcut.")
+
         driver.get(fixture_url)
         assert driver.title == "CG Companion Firefox smoke test"
         print(f"Loaded Firefox fixture: {driver.current_url}")
 
         # Trigger the extension's actual browser action through its temporary
         # keyboard binding. Firefox recognizes this as an activeTab user action.
-        ActionChains(driver).key_down(Keys.ALT).key_down(Keys.SHIFT).send_keys("y") \
-            .key_up(Keys.SHIFT).key_up(Keys.ALT).perform()
+        ActionChains(driver).key_down(Keys.CONTROL).key_down(Keys.SHIFT).send_keys("y") \
+            .key_up(Keys.SHIFT).key_up(Keys.CONTROL).perform()
 
         driver.switch_to.new_window("tab")
         driver.get(extension_base + "popup.html")
