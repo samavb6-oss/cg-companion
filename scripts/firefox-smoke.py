@@ -482,6 +482,48 @@ def main() -> None:
         wait.until(lambda d: abs(d.execute_script("return window.scrollY") - original_scroll_y) <= 1)
         print(f"PASS: {browser_name} full-page capture stitched three colour bands ({full_page_result['width']}x{full_page_result['height']}), suppressed the fixed header, and restored scrollY={original_scroll_y}.")
         driver.switch_to.window(popup_handle)
+
+        # Exercise selected-region capture through the extension's current
+        # extension-page flow. This verifies activeTab/captureVisibleTab in Gecko.
+        handles_before_region = set(driver.window_handles)
+        driver.switch_to.window(popup_handle)
+        driver.find_element(By.ID, "capture-region").click()
+        wait.until(lambda d: len(set(d.window_handles) - handles_before_region) == 1)
+        region_handle = next(handle for handle in driver.window_handles if handle not in handles_before_region)
+        driver.switch_to.window(fixture_handle)
+        wait.until(
+            lambda d: d.execute_script(
+                "return Boolean(document.getElementById('cg-companion-selection-overlay'))"
+            )
+        )
+        viewport = driver.execute_script("return {width: window.innerWidth, height: window.innerHeight}")
+        body = driver.find_element(By.TAG_NAME, "body")
+        ActionChains(driver).move_to_element_with_offset(
+            body,
+            100 - viewport["width"] // 2,
+            100 - viewport["height"] // 2,
+        ).click_and_hold().move_by_offset(240, 140).release().perform()
+        driver.switch_to.window(region_handle)
+        try:
+            wait.until(
+                lambda d: "Selected region captured and cropped locally"
+                in d.find_element(By.ID, "status").text
+            )
+        except Exception as error:
+            status = driver.find_element(By.ID, "status").text
+            raise AssertionError(f"{browser_name} selected-region capture did not finish: {status}") from error
+        region_dimensions = driver.execute_script(
+            """
+            const image = document.querySelector("#preview");
+            return {width: image.naturalWidth, height: image.naturalHeight, visible: !image.hidden};
+            """
+        )
+        if not region_dimensions["visible"] or region_dimensions["width"] < 100 or region_dimensions["height"] < 80:
+            raise AssertionError(f"{browser_name} selected-region preview dimensions were incorrect: {region_dimensions}")
+        if region_dimensions["width"] >= 1200 or region_dimensions["height"] >= 1000:
+            raise AssertionError(f"{browser_name} selected-region preview unexpectedly contains most of the viewport: {region_dimensions}")
+        print(f"PASS: {browser_name} captures and crops a user-dragged selected region ({region_dimensions['width']}x{region_dimensions['height']}).")
+
         print(f"{browser_name} extension runtime smoke tests passed.")
     finally:
         if driver is not None:
