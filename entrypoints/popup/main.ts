@@ -1008,6 +1008,7 @@ startDictationButton.addEventListener("click", async () => {
     const availability = await Recognition.available(options);
     if (availability === "unavailable") {
       dictationStatusNode.textContent = "On-device dictation for " + language + " is not available. No audio was sent anywhere.";
+      startDictationButton.disabled = false;
       return;
     }
     if (availability !== "available") {
@@ -1016,6 +1017,7 @@ startDictationButton.addEventListener("click", async () => {
       dictationStatusNode.textContent = installed
         ? language + " language pack installed on this device. Click Start local dictation again."
         : "Could not install the " + language + " language pack. No online fallback was used.";
+      startDictationButton.disabled = false;
       return;
     }
 
