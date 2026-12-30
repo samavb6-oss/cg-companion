@@ -5,7 +5,7 @@
   color: #f8fafc;
 }
 * { box-sizing: border-box; }
-body { margin: 0; width: 360px; min-height: 480px; background: #0b1220; }
+body { margin: 0; width: 360px; min-height: 480px; max-height: 680px; overflow-y: auto; background: #0b1220; }
 .app { padding: 18px; }
 .topbar { display: flex; align-items: center; gap: 11px; }
 .brand-mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: #3cd070; color: #0c1524; font-weight: 900; }
@@ -17,10 +17,16 @@ h2 { margin: 6px 0 3px; font-size: 15px; }
 .actions { display: grid; gap: 8px; }
 button { border: 0; border-radius: 10px; padding: 11px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 button:focus-visible { outline: 2px solid #3cd070; outline-offset: 2px; }
+button:disabled { cursor: not-allowed; opacity: .48; }
 .primary { background: #3cd070; color: #0c1524; }
 .secondary { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
-.result { margin-top: 16px; padding: 12px; min-height: 95px; border: 1px solid #263449; border-radius: 12px; background: #101827; }
+.voice-tools { margin-top: 14px; padding: 12px; border: 1px solid #263449; border-radius: 12px; background: #101827; }
 .result-heading { font-size: 12px; font-weight: 800; }
+.voice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.voice-actions button { flex: 1; min-width: 82px; padding: 9px 7px; font-size: 11px; }
+audio { display: block; width: 100%; margin-top: 10px; }
+#voice-status { min-height: 16px; margin-top: 8px; }
+.result { margin-top: 16px; padding: 12px; min-height: 95px; border: 1px solid #263449; border-radius: 12px; background: #101827; }
 pre { max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #cbd5e1; font: 11px/1.5 ui-monospace, monospace; }
 img { display: block; max-width: 100%; max-height: 190px; margin-top: 10px; border-radius: 8px; }
 footer { display: flex; justify-content: space-between; gap: 8px; margin-top: 15px; color: #64748b; font-size: 10px; }
