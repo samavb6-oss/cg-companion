@@ -721,6 +721,10 @@ try {
       magenta: sample(200),
       green: sample(1100),
       blue: sample(1600),
+      verticalSamples: Array.from({ length: 19 }, (_, index) => ({
+        y: index * 100,
+        rgba: sample(index * 100),
+      })),
     };
   });
   console.log("Full-page capture diagnostics: " + JSON.stringify(fullPageResult));
