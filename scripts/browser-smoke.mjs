@@ -96,8 +96,8 @@ try {
       } catch (error) {
         const rawMessage = String(error?.message || "");
         const safeMessage = rawMessage
-          .replace(/https?:\\/\\/[^\\s"'<>]+/g, "<redacted-url>")
-          .replace(/chrome-extension:\\/\\/[^\\s"'<>]+/g, "<redacted-extension-url>");
+          .replace(/https?:\/\/[^\s"'<>]+/g, "<redacted-url>")
+          .replace(/chrome-extension:\/\/[^\s"'<>]+/g, "<redacted-extension-url>");
         attempts.push({
           injectionSucceeded: false,
           errorName: error?.name || "unknown",
