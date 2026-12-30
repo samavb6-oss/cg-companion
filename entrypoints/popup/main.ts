@@ -356,12 +356,17 @@ attachButton.addEventListener("click", async () => {
         };
 
         const cleanupArmedClick = () => {
-          if (!armedHandlers) return;
+          if (!armedHandlers) {
+            if (armedMode === "type") typeEntry.disabled = false;
+            armedMode = null;
+            return;
+          }
           document.removeEventListener("pointerdown", armedHandlers.pointer, true);
           document.removeEventListener("mousedown", armedHandlers.pointer, true);
           document.removeEventListener("click", armedHandlers.click, true);
           document.removeEventListener("keydown", armedHandlers.escape, true);
           armedHandlers = null;
+          if (armedMode === "type") typeEntry.disabled = false;
           armedMode = null;
         };
 
@@ -374,6 +379,7 @@ attachButton.addEventListener("click", async () => {
           armTypingButton.disabled = true;
           cancelActionButton.disabled = true;
           typeEntry.hidden = true;
+          typeEntry.disabled = false;
           typeEntry.value = "";
           actionPreview.hidden = true;
           actionPreview.textContent = "";
@@ -409,6 +415,7 @@ attachButton.addEventListener("click", async () => {
             armTypingButton.disabled = true;
             cancelActionButton.disabled = true;
             typeEntry.hidden = true;
+            typeEntry.disabled = false;
             typeEntry.value = "";
             actionPreview.textContent += "\n\nText entered into the selected field. The form was not submitted.";
             status.textContent = "Text entered. The form was not submitted.";
@@ -587,16 +594,24 @@ attachButton.addEventListener("click", async () => {
           status.textContent = "Move over a page element and click once to select it. That first click will be blocked.";
         });
 
-        armClickButton.addEventListener("click", () => {
+        const armPageAction = (mode: "click" | "type") => {
           if (!selectedElement || !selectedElement.isConnected) {
             cancelTargetAction("The selected target is no longer available.");
             return;
           }
+          if (mode === "type" && (!isTextEntryTarget(selectedElement) || typeEntry.value.length === 0)) {
+            status.textContent = "Select a supported text field and enter text first.";
+            return;
+          }
           cleanupArmedClick();
-          armedMode = "click";
+          armedMode = mode;
           armClickButton.disabled = true;
           armTypingButton.disabled = true;
-          status.textContent = "Armed. Click the highlighted target again to confirm; other page clicks are blocked.";
+          if (mode === "type") typeEntry.disabled = true;
+          status.textContent = mode === "type"
+            ? "Typing armed. Click the highlighted field again to replace its contents; the form will not be submitted."
+            : "Armed. Click the highlighted target again to confirm; other page clicks are blocked.";
+
           const guardPointer = (event: PointerEvent | MouseEvent) => {
             if (event.target instanceof Node && host.contains(event.target)) return;
             if (isSelectedTarget(event.target)) {
@@ -615,7 +630,7 @@ attachButton.addEventListener("click", async () => {
             if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
-              cancelTargetAction("Armed click cancelled. The page was not clicked.");
+              cancelTargetAction("Armed action cancelled. The page was not changed.");
               return;
             }
             if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") return;
@@ -647,6 +662,8 @@ attachButton.addEventListener("click", async () => {
               cleanupArmedClick();
               restoreOutline(selectedElement);
               selectedElement = null;
+              armClickButton.disabled = true;
+              armTypingButton.disabled = true;
               cancelActionButton.disabled = true;
               actionPreview.textContent += "\n\nConfirmed. The page received your real click.";
               status.textContent = "Click confirmed. The page received the action.";
@@ -664,10 +681,12 @@ attachButton.addEventListener("click", async () => {
           document.addEventListener("mousedown", guardPointer, true);
           document.addEventListener("click", guardClick, true);
           document.addEventListener("keydown", guardEscape, true);
-        });
+        };
+
+        armClickButton.addEventListener("click", () => armPageAction("click"));
 
         armTypingButton.addEventListener("click", () => {
-          if (!selectedElement || !selectedElement.isConnected || !isTextEntryTarget(selectedElement)) {
+          if (!selectedElement || !isTextEntryTarget(selectedElement)) {
             status.textContent = "Select a supported text field first.";
             return;
           }
@@ -675,11 +694,8 @@ attachButton.addEventListener("click", async () => {
             status.textContent = "Enter the text to replace the field contents.";
             return;
           }
-          cleanupArmedClick();
-          armedMode = "type";
-          armClickButton.disabled = true;
-          armTypingButton.disabled = true;
-          status.textContent = "Typing armed. Click the highlighted field again to replace its contents; the form will not be submitted.";
+          actionPreview.textContent += "\n\nThe text above is locked for confirmation. The selected field will be replaced; the form will not be submitted.";
+          armPageAction("type");
         });
 
         cancelActionButton.addEventListener("click", () => {
