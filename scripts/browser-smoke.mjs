@@ -141,7 +141,7 @@ try {
   // open the same destination before the extension injects its shadow-DOM UI.
   // This separates browser/Puppeteer new-tab behavior from the companion link.
   if (process.env.CG_BROWSER_EXECUTABLE_PATH?.toLowerCase().includes("vivaldi")) {
-    const baselineUrl = fixtureUrl;
+    const baselineUrl = `${new URL(fixtureUrl).origin}/baseline?source=plain-anchor`;
     await page.evaluate((url) => {
       const link = document.createElement("a");
       link.id = "cg-native-anchor-baseline";
