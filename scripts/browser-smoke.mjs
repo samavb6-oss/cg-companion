@@ -341,10 +341,9 @@ try {
     (target) => {
       if (target.type() !== "page" || target === page.target()) return false;
       const url = target.url();
-      // A target created with rel=noopener may initially report about:blank;
-      // wait for its document to navigate instead of requiring URL metadata
-      // to be populated at target-creation time.
-      return url === "about:blank" || url.startsWith(fixtureOrigin + "/");
+      // Match only the expected destination. A generic about:blank target can
+      // belong to an unrelated browser page and must not satisfy this wait.
+      return url === fixtureOrigin || url.startsWith(fixtureOrigin + "/");
     },
     { timeout: 10000 },
   );
