@@ -277,6 +277,43 @@ try {
     "The selected-region PNG should be smaller than the full viewport PNG.");
   console.log(`PASS: selected-region copy writes a PNG image to the clipboard (${regionClipboardImage.size} bytes).`);
 
+  // Reopen the action popup after clipboard readback, then exercise Escape
+  // cancellation using an event dispatched in the extension's isolated world.
+  // A page-world synthetic event does not reliably reach isolated-world listeners.
+  const cancelPopupTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
+    { timeout: 10000 },
+  );
+  await page.triggerExtensionAction(extension);
+  popup = await (await cancelPopupTargetPromise).asPage();
+  await popup.waitForSelector("#capture-region");
+
+  const cancelTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/region-capture.html`),
+    { timeout: 10000 },
+  );
+  await popup.click("#capture-region");
+  const cancelTarget = await cancelTargetPromise;
+  const cancelPage = await cancelTarget.asPage();
+  await cancelPage.waitForSelector("#status");
+  await page.waitForSelector("#cg-companion-selection-overlay");
+  await cancelPage.evaluate(async () => {
+    const sourceTabId = Number(new URL(location.href).searchParams.get("tabId"));
+    if (!Number.isInteger(sourceTabId) || sourceTabId < 0) throw new Error("Missing source tab ID.");
+    await chrome.scripting.executeScript({
+      target: { tabId: sourceTabId },
+      func: () => document.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      })),
+    });
+  });
+  await cancelPage.waitForFunction(() => /cancelled/i.test(document.querySelector("#status")?.textContent || ""), { timeout: 10000 });
+  await cancelPage.waitForFunction(() => document.visibilityState === "visible", { timeout: 10000 });
+  await page.waitForFunction(() => !document.getElementById("cg-companion-selection-overlay"));
+  console.log("PASS: Escape cancels region selection, removes the overlay, and returns focus to the capture page.");
+
   console.log("Chromium extension runtime smoke tests passed.");
 } finally {
   if (browser) await browser.close();
