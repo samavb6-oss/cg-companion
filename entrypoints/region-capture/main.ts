@@ -7,12 +7,13 @@ const copyScreenshotButton = document.querySelector<HTMLButtonElement>("#copy-sc
 const params = new URLSearchParams(location.search);
 const sourceTabId = Number(params.get("tabId"));
 
-type RegionSelection = SelectionRect & { scrollX: number; scrollY: number };
-
-async function selectRegion(): Promise<RegionSelection | null> {
+async function selectRegion(): Promise<SelectionRect | null> {
   const results = await browser.scripting.executeScript({
     target: { tabId: sourceTabId },
-    func: async () => await new Promise<RegionSelection | null>((resolve) => {
+    func: async () => await new Promise<{
+      left: number; top: number; width: number; height: number;
+      viewportWidth: number; viewportHeight: number;
+    } | null>((resolve) => {
       if (document.getElementById("cg-companion-selection-overlay")) {
         resolve(null);
         return;
@@ -34,7 +35,10 @@ async function selectRegion(): Promise<RegionSelection | null> {
       let startX = 0;
       let startY = 0;
       let dragging = false;
-      const cleanup = (value: RegionSelection | null) => {
+      const cleanup = (value: {
+        left: number; top: number; width: number; height: number;
+        viewportWidth: number; viewportHeight: number;
+      } | null) => {
         window.removeEventListener("keydown", onKey, true);
         host.remove();
         resolve(value);
@@ -73,13 +77,7 @@ async function selectRegion(): Promise<RegionSelection | null> {
           cleanup(null);
           return;
         }
-        cleanup({
-          left, top, width, height,
-          viewportWidth: window.innerWidth,
-          viewportHeight: window.innerHeight,
-          scrollX: window.scrollX,
-          scrollY: window.scrollY,
-        });
+        cleanup({ left, top, width, height, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight });
       });
       veil.addEventListener("pointercancel", () => cleanup(null));
     }),
@@ -96,7 +94,6 @@ async function run() {
   const sourceTab = await browser.tabs.get(sourceTabId);
   if (typeof sourceTab.windowId !== "number") throw new Error("The source browser window could not be identified.");
 
-  let originalScroll: { x: number; y: number } | null = null;
   try {
     statusNode.textContent = "Switching to the webpage. Drag to select a region; press Escape to cancel.";
     await browser.tabs.update(sourceTabId, { active: true });
@@ -105,8 +102,6 @@ async function run() {
       statusNode.textContent = "Region capture cancelled or selection was too small. You can try again from the extension popup.";
       return;
     }
-    originalScroll = { x: selection.scrollX, y: selection.scrollY };
-    statusNode.dataset.originalScroll = JSON.stringify(originalScroll);
 
     statusNode.textContent = "Capturing the selected area locally…";
     const screenshot = await browser.tabs.captureVisibleTab(sourceTab.windowId, { format: "png" });
@@ -116,54 +111,6 @@ async function run() {
     copyScreenshotButton.disabled = false;
     statusNode.textContent = "Selected region captured and cropped locally. Copy it to paste into ChatGPT when you are ready.";
   } finally {
-    // Install a one-shot restore before switching tabs. Gecko can reset the
-    // source page's scroll position as it becomes hidden; restore when it is
-    // visible again, rather than racing the browser's tab-activation lifecycle.
-    if (originalScroll) {
-      try {
-        const [restoreResult] = await browser.scripting.executeScript({
-          target: { tabId: sourceTabId },
-          args: [originalScroll.x, originalScroll.y],
-          func: (left: number, top: number) => {
-            const debug = { target: { x: left, y: top }, phase: "listener-installed", actual: null as { x: number; y: number } | null };
-            const writeDebug = () => {
-              document.documentElement.setAttribute("data-cg-companion-scroll-restore-debug", JSON.stringify(debug));
-            };
-            writeDebug();
-            const restoreScroll = () => {
-              const root = document.documentElement;
-              const body = document.body;
-              const rootBehavior = root.style.scrollBehavior;
-              const bodyBehavior = body?.style.scrollBehavior ?? "";
-              root.style.scrollBehavior = "auto";
-              if (body) body.style.scrollBehavior = "auto";
-              window.scrollTo(left, top);
-              if (document.scrollingElement) document.scrollingElement.scrollTop = top;
-              root.style.scrollBehavior = rootBehavior;
-              if (body) body.style.scrollBehavior = bodyBehavior;
-              debug.phase = "restored-" + document.visibilityState;
-              debug.actual = { x: window.scrollX, y: window.scrollY };
-              writeDebug();
-            };
-            const restoreWhenVisible = () => {
-              debug.phase = "visibility-" + document.visibilityState + "-focus-" + document.hasFocus();
-              writeDebug();
-              if (document.visibilityState !== "visible" && !document.hasFocus()) return;
-              document.removeEventListener("visibilitychange", restoreWhenVisible);
-              window.removeEventListener("focus", restoreWhenVisible);
-              restoreScroll();
-            };
-            document.addEventListener("visibilitychange", restoreWhenVisible);
-            window.addEventListener("focus", restoreWhenVisible);
-            window.setTimeout(restoreScroll, 350);
-            return debug;
-          },
-        });
-        statusNode.dataset.restoreScriptResult = JSON.stringify(restoreResult?.result ?? null);
-      } catch (error) {
-        statusNode.dataset.restoreScriptError = error instanceof Error ? error.message : String(error);
-      }
-    }
     // Return focus to the persistent extension page after success, cancellation,
     // or capture failure so the user can see the result or retry instructions.
     if (captureTab?.id) {
