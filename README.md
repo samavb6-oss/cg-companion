@@ -11,7 +11,8 @@ The first vertical slice provides:
 - Panel actions to read page text, copy page context, and copy text explicitly selected by the user.
 - User-triggered extraction of visible page text.
 - User-triggered capture of the visible tab.
-- User-triggered selected-region capture, with real-browser smoke coverage.\n- User-triggered full-page capture using bounded viewport tiles stitched locally; fixed/sticky elements are temporarily hidden and restored, and the source page scroll position is restored after capture.
+- User-triggered selected-region capture, with real-browser smoke coverage.
+- User-triggered full-page capture using bounded viewport tiles stitched locally; fixed/sticky elements are temporarily hidden and restored, and the source page scroll position is restored after capture.
 - User-triggered PNG clipboard handoff for captured viewport screenshots, selected-region crops and full-page images, so the user can paste either image into ChatGPT.
 - Native speech output in the floating panel using the browser or operating-system voice, with an explicit Stop control.
 - Local microphone recording in the extension popup using `getUserMedia` and `MediaRecorder`; users can preview and save the recording as WebM or Ogg.
