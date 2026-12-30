@@ -38,8 +38,8 @@ test("rejects excessive canvas dimensions and pixel counts", () => {
 
 test("rejects excessive tile counts and invalid dimensions", () => {
   assert.throws(() => createFullPageCapturePlan({
-    documentWidth: 5000, documentHeight: 5000,
-    viewportWidth: 500, viewportHeight: 500, scale: 1,
+    documentWidth: 5000, documentHeight: 2000,
+    viewportWidth: 250, viewportHeight: 250, scale: 1,
   }), /too many screenshot tiles/);
   assert.throws(() => createFullPageCapturePlan({
     documentWidth: 0, documentHeight: 1000,
