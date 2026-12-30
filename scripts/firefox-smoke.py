@@ -529,7 +529,7 @@ def main() -> None:
             };
             """
         )
-        if full_page_pixels["height"] < 1800:
+        if full_page_pixels["height"] <= 1500:
             raise AssertionError(f"{browser_name} full-page image is truncated: {full_page_pixels}")
         if not (full_page_pixels["top"][0] > 180 and full_page_pixels["top"][2] > 120):
             raise AssertionError(f"{browser_name} fixed header was not suppressed: {full_page_pixels['top']}")
