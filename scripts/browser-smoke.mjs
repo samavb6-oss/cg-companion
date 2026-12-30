@@ -60,7 +60,7 @@ try {
   await page.triggerExtensionAction(extension);
   const popupTarget = await popupTargetPromise;
   console.log(`Popup target opened: ${popupTarget.url()}`);
-  const popup = await popupTarget.asPage();
+  let popup = await popupTarget.asPage();
   await popup.waitForSelector("#read");
   console.log("Popup UI is ready.");
   console.log(`Chromium version: ${await browser.version()}`);
@@ -201,6 +201,16 @@ try {
   assert.equal(clipboardImage.type, "image/png");
   assert.ok(clipboardImage.size > 0);
   console.log(`PASS: explicit screenshot-copy action writes a PNG image to the clipboard (${clipboardImage.size} bytes).`);
+
+  // The clipboard readback closes the action popup; invoke it again on the
+  // still-focused fixture tab before continuing the selected-region test.
+  const reopenedPopupTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/popup.html`),
+    { timeout: 10000 },
+  );
+  await page.triggerExtensionAction(extension);
+  popup = await (await reopenedPopupTargetPromise).asPage();
+  await popup.waitForSelector("#capture-region");
 
   const regionTargetPromise = browser.waitForTarget(
     (target) => target.type() === "page" && target.url().startsWith(`chrome-extension://${extension.id}/region-capture.html`),
