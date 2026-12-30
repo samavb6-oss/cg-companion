@@ -3,6 +3,7 @@ import { browser } from "wxt/browser";
 import { collectPageContext } from "../../utils/page-context";
 import { sanitizePageUrl } from "../../utils/safe-url";
 import { createOnDeviceSpeechOptions, isValidSpeechLanguageTag } from "../../utils/local-speech";
+import { createFullPageCapturePlan } from "../../utils/full-page-capture";
 
 const attachButton = document.querySelector<HTMLButtonElement>("#attach")!;
 const readButton = document.querySelector<HTMLButtonElement>("#read")!;
@@ -82,6 +83,200 @@ async function getActiveTab() {
     }
   }
   throw new Error("Open a regular webpage first. Browser-internal pages cannot be accessed.");
+}
+
+async function captureFullPage(tab: Awaited<ReturnType<typeof getActiveTab>>): Promise<void> {
+  if (!tab.id || typeof tab.windowId !== "number") throw new Error("The source browser window could not be identified.");
+  const popupTab = await browser.tabs.getCurrent();
+  const shouldRestorePopup = Boolean(popupTab?.id && !tab.active);
+  let originalScroll: { x: number; y: number } | null = null;
+  let stylesHidden = false;
+  let stage = "initializing";
+  try {
+    // In a real action popup, the source webpage is already the active tab.
+    // The update is only needed by the tab-based automated smoke-test harness.
+    if (!tab.active) {
+      stage = "activating the source webpage";
+      await browser.tabs.update(tab.id, { active: true });
+    }
+    stage = "measuring the source webpage";
+    const [measurement] = await browser.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => ({
+        documentWidth: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0),
+        documentHeight: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0),
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        scrollX: window.scrollX,
+        scrollY: window.scrollY,
+      }),
+    });
+    const dimensions = measurement?.result;
+    if (!dimensions) throw new Error("Could not measure the webpage.");
+    originalScroll = { x: dimensions.scrollX, y: dimensions.scrollY };
+
+    stage = "temporarily hiding fixed and sticky page elements";
+    await browser.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        const key = "__cgCompanionCaptureHiddenStyles";
+        const state = window as typeof window & { [key: string]: Array<[HTMLElement, string, string]> | undefined };
+        if (state[key]) return;
+        const saved: Array<[HTMLElement, string, string]> = [];
+        for (const element of Array.from(document.querySelectorAll<HTMLElement>("*"))) {
+          const position = getComputedStyle(element).position;
+          if (position === "fixed" || position === "sticky") {
+            saved.push([element, element.style.getPropertyValue("visibility"), element.style.getPropertyPriority("visibility")]);
+            element.style.setProperty("visibility", "hidden", "important");
+          }
+        }
+        state[key] = saved;
+      },
+    });
+    stylesHidden = true;
+
+    const waitForPaint = async () => new Promise((resolve) => setTimeout(resolve, 180));
+    const loadImage = async (dataUrl: string): Promise<HTMLImageElement> => {
+      const image = new Image();
+      image.src = dataUrl;
+      await image.decode();
+      return image;
+    };
+    const scrollTo = async (x: number, y: number) => {
+      stage = "scrolling the source webpage";
+      const [result] = await browser.scripting.executeScript({
+        target: { tabId: tab.id! },
+        args: [x, y],
+        func: (left: number, top: number) => {
+          window.scrollTo(left, top);
+          return { x: window.scrollX, y: window.scrollY };
+        },
+      });
+      await waitForPaint();
+      return result?.result;
+    };
+
+    const firstPosition = await scrollTo(0, 0);
+    if (!firstPosition || firstPosition.x !== 0 || firstPosition.y !== 0) {
+      throw new Error("The webpage could not be positioned for full-page capture.");
+    }
+    setStatus("Capturing page tiles locally…");
+    stage = "capturing the first viewport";
+    const firstData = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+    const firstImage = await loadImage(firstData);
+    const scale = firstImage.naturalWidth / dimensions.viewportWidth;
+    if (!Number.isFinite(scale) || scale <= 0) throw new Error("The browser returned an invalid screenshot size.");
+    const effectiveViewportHeight = firstImage.naturalHeight / scale;
+    if (!Number.isFinite(effectiveViewportHeight) || effectiveViewportHeight <= 0) {
+      throw new Error("The browser returned an invalid screenshot height.");
+    }
+    const plan = createFullPageCapturePlan({
+      documentWidth: dimensions.documentWidth,
+      documentHeight: dimensions.documentHeight,
+      viewportWidth: dimensions.viewportWidth,
+      viewportHeight: effectiveViewportHeight,
+      scale,
+    });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = plan.outputWidth;
+    canvas.height = plan.outputHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not create the local screenshot canvas.");
+    context.drawImage(firstImage, 0, 0, Math.min(firstImage.naturalWidth, canvas.width), Math.min(firstImage.naturalHeight, canvas.height));
+
+    for (let index = 1; index < plan.tiles.length; index += 1) {
+      const tile = plan.tiles[index];
+      if (!tile) throw new Error("The screenshot tile plan is incomplete. Please retry.");
+      const actual = await scrollTo(tile.x, tile.y);
+      if (!actual || Math.abs(actual.x - tile.x) > 1 || Math.abs(actual.y - tile.y) > 1) {
+        throw new Error("The webpage changed its scroll range during capture. Please retry after it finishes loading.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      stage = "capturing page tile " + (index + 1) + " of " + plan.tiles.length;
+      const data = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+      const image = await loadImage(data);
+      if (Math.abs(image.naturalWidth / plan.viewportWidth - scale) > 0.02
+        || Math.abs(image.naturalHeight - firstImage.naturalHeight) > 2) {
+        throw new Error("The browser screenshot dimensions changed during capture.");
+      }
+      const destinationX = Math.round(tile.x * scale);
+      const destinationY = Math.round(tile.y * scale);
+      const drawWidth = Math.min(image.naturalWidth, canvas.width - destinationX);
+      const drawHeight = Math.min(image.naturalHeight, canvas.height - destinationY);
+      if (drawWidth > 0 && drawHeight > 0) {
+        context.drawImage(image, 0, 0, drawWidth, drawHeight, destinationX, destinationY, drawWidth, drawHeight);
+      }
+      setStatus("Capturing page tiles locally… " + (index + 1) + "/" + plan.tiles.length);
+    }
+
+    stage = "checking that the page dimensions stayed stable";
+    const [finalMeasurement] = await browser.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => ({
+        width: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0),
+        height: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0),
+      }),
+    });
+    if (!finalMeasurement?.result
+      || Math.abs(finalMeasurement.result.width - plan.documentWidth) > 1
+      || Math.abs(finalMeasurement.result.height - plan.documentHeight) > 1) {
+      throw new Error("The webpage changed size during capture. Let it finish loading, then retry.");
+    }
+
+    previewNode.src = canvas.toDataURL("image/png");
+    previewNode.hidden = false;
+    contextNode.hidden = true;
+    copyScreenshotButton.disabled = false;
+    setStatus("Full page captured locally (" + plan.outputWidth + " × " + plan.outputHeight + "px). Copy it when ready.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown error";
+    throw new Error("Full-page capture failed while " + stage + ": " + message);
+  } finally {
+    if (originalScroll) {
+      try {
+        await browser.scripting.executeScript({
+          target: { tabId: tab.id },
+          args: [originalScroll.x, originalScroll.y],
+          func: (left: number, top: number) => {
+            window.scrollTo(left, top);
+            const key = "__cgCompanionCaptureHiddenStyles";
+            const state = window as typeof window & { [key: string]: Array<[HTMLElement, string, string]> | undefined };
+            for (const [element, visibility, priority] of state[key] ?? []) {
+              if (visibility) element.style.setProperty("visibility", visibility, priority);
+              else element.style.removeProperty("visibility");
+            }
+            delete state[key];
+          },
+        });
+      } catch {
+        // The source page may have navigated or closed during capture.
+      }
+    }
+    if (stylesHidden && !originalScroll) {
+      // A failed initial measurement cannot occur after styles are hidden, but
+      // keep this guard so future changes cannot leave the page visually altered.
+      try {
+        await browser.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: () => {
+            const key = "__cgCompanionCaptureHiddenStyles";
+            const state = window as typeof window & { [key: string]: Array<[HTMLElement, string, string]> | undefined };
+            for (const [element, visibility, priority] of state[key] ?? []) {
+              if (visibility) element.style.setProperty("visibility", visibility, priority);
+              else element.style.removeProperty("visibility");
+            }
+            delete state[key];
+          },
+        });
+      } catch {
+        // The source page may have navigated or closed during capture.
+      }
+    }
+    if (shouldRestorePopup && popupTab?.id) {
+      try { await browser.tabs.update(popupTab.id, { active: true }); } catch { /* Popup tab may have closed. */ }
+    }
+  }
 }
 
 function setStatus(message: string) {
@@ -885,14 +1080,14 @@ copyScreenshotButton.addEventListener("click", async () => {
 });
 
 fullPageButton.addEventListener("click", async () => {
+  fullPageButton.disabled = true;
   try {
     const tab = await getActiveTab();
-    const captureUrl = browser.runtime.getURL("/region-capture.html")
-      + "?tabId=" + encodeURIComponent(String(tab.id))
-      + "&mode=fullpage";
-    await browser.tabs.create({ url: captureUrl, active: true });
+    await captureFullPage(tab);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not open full-page capture.");
+    setStatus(error instanceof Error ? error.message : "Could not capture the full webpage.");
+  } finally {
+    fullPageButton.disabled = false;
   }
 });
 
