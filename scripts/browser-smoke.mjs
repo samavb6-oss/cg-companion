@@ -84,26 +84,27 @@ try {
     const attempts = [];
     for (const candidate of ordered) {
       if (!candidate.id || candidate.url?.startsWith(chrome.runtime.getURL(""))) continue;
-      try {
-        const [result] = await chrome.scripting.executeScript({
+      const result = await new Promise((resolve) => {
+        chrome.scripting.executeScript({
           target: { tabId: candidate.id },
           func: () => ({ protocol: location.protocol, isFixture: document.title === "CG Companion smoke test" }),
+        }, (injected) => {
+          const error = chrome.runtime.lastError?.message || "";
+          resolve({
+            injectionSucceeded: !error,
+            errorMessage: error.replace(/https?:\\/\\/[^\\s"'<>]+/g, "<redacted-url>").slice(0, 240),
+            isFixture: injected?.[0]?.result?.isFixture === true,
+            protocol: injected?.[0]?.result?.protocol || "unavailable",
+          });
         });
-        attempts.push({ injectionSucceeded: true, ...result.result });
-        if (result.result?.isFixture) {
-          return { tabCount: candidates.length, attempts };
-        }
-      } catch (error) {
-        const rawMessage = String(error?.message || "");
-        const safeMessage = rawMessage
-          .replace(/https?:\/\/[^\s"'<>]+/g, "<redacted-url>")
-          .replace(/chrome-extension:\/\/[^\s"'<>]+/g, "<redacted-extension-url>");
-        attempts.push({
-          injectionSucceeded: false,
-          errorName: error?.name || "unknown",
-          errorMessage: safeMessage.slice(0, 240),
-        });
-      }
+      });
+      attempts.push({
+        active: Boolean(candidate.active),
+        hasUrl: Boolean(candidate.url),
+        lastAccessed: Number(candidate.lastAccessed || 0),
+        ...result,
+      });
+      if (result.isFixture) return { tabCount: candidates.length, attempts };
     }
     return { tabCount: candidates.length, attempts };
   });
