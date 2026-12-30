@@ -250,6 +250,9 @@ readButton.addEventListener("click", async () => {
 captureButton.addEventListener("click", async () => {
   try {
     const tab = await getActiveTab();
+    // The popup may be running in a tab or separate window during automation.
+    // Activate the intended webpage before capturing its window's visible tab.
+    await browser.tabs.update(tab.id!, { active: true });
     const image = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
     previewNode.src = image;
     previewNode.hidden = false;
