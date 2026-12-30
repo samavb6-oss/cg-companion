@@ -275,7 +275,7 @@ attachButton.addEventListener("click", async () => {
             element.getAttribute("title") ||
             (editable
               ? "Editable or form control (value not read)"
-              : (element.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 120)) ||
+              : (element.textContent || "").replace(/\s+/g, " ").trim().slice(0, 120)) ||
             "No visible label";
           const isSubmit = (element instanceof HTMLButtonElement && element.type === "submit") ||
             (element instanceof HTMLInputElement && (element.type === "submit" || element.type === "image"));
@@ -297,11 +297,11 @@ attachButton.addEventListener("click", async () => {
             }
           }
           return "Selected target: <" + tag + ">" +
-            (role ? "\\nRole: " + role : "") +
-            "\\nLabel: " + label +
-            (type ? "\\nType: " + type : "") +
-            (safeHref ? "\\nDestination: " + safeHref : "") +
-            "\\nRisk: " + risk;
+            (role ? "\nRole: " + role : "") +
+            "\nLabel: " + label +
+            (type ? "\nType: " + type : "") +
+            (safeHref ? "\nDestination: " + safeHref : "") +
+            "\nRisk: " + risk;
         };
 
         const cleanupSelectionOverlay = () => {
@@ -451,7 +451,7 @@ attachButton.addEventListener("click", async () => {
             armClickButton.disabled = false;
             cancelActionButton.disabled = false;
             actionPreview.textContent = describeTarget(selectedElement) +
-              "\\n\\nThe first click was blocked. Click Arm click, then click the highlighted target again to confirm.";
+              "\n\nThe first click was blocked. Click Arm click, then click the highlighted target again to confirm.";
             actionPreview.hidden = false;
             status.textContent = "Target selected. No page action has been triggered.";
           };
@@ -507,7 +507,7 @@ attachButton.addEventListener("click", async () => {
               restoreOutline(selectedElement);
               selectedElement = null;
               cancelActionButton.disabled = true;
-              actionPreview.textContent += "\\n\\nConfirmed. The page received your real click.";
+              actionPreview.textContent += "\n\nConfirmed. The page received your real click.";
               status.textContent = "Click confirmed. The page received the action.";
               actionObserver?.disconnect();
               actionObserver = null;
