@@ -50,6 +50,19 @@ async function openExtensionPopup(browser, page, extension) {
   return (await targetPromise).asPage();
 }
 
+async function waitForNewPage(browser, previousPages, matchesUrl, timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    for (const candidate of await browser.pages()) {
+      if (previousPages.has(candidate)) continue;
+      const url = candidate.url();
+      if (matchesUrl(url)) return candidate;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("Timed out waiting for the newly opened browser tab.");
+}
+
 let browser;
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const address = server.address();
@@ -401,26 +414,16 @@ try {
     "The confirmed URL link must be visible inside the viewport before the real user click.");
   console.log("PASS: URL preview hides query/fragment values and the validated link is visible for a real click.");
   const fixtureOrigin = new URL(fixtureUrl).origin;
-  // Listen for a newly created page target before clicking. With rel=noopener,
-  // Chromium may initially report about:blank and provide no opener relationship;
-  // target URL predicates can miss the creation event or match an unrelated tab.
-  const openedTargetPromise = new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      browser.off("targetcreated", onTargetCreated);
-      reject(new Error("Timed out waiting for the new tab created by the confirmed URL link."));
-    }, 10000);
-    const onTargetCreated = (target) => {
-      if (target.type() !== "page" || target === page.target()) return;
-      clearTimeout(timeout);
-      browser.off("targetcreated", onTargetCreated);
-      resolve(target);
-    };
-    browser.on("targetcreated", onTargetCreated);
-  });
+  // Poll browser pages rather than relying only on CDP targetcreated events;
+  // some Chromium forks do not surface that event for tabs opened by extensions.
+  const pagesBeforeOpen = new Set(await browser.pages());
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
-  const openedTarget = await openedTargetPromise;
-  const openedTab = await openedTarget.asPage();
+  const openedTab = await waitForNewPage(
+    browser,
+    pagesBeforeOpen,
+    (url) => url.startsWith(fixtureOrigin),
+  );
   await openedTab.waitForFunction((expectedUrl) => location.href === expectedUrl, { timeout: 10000 }, fixtureUrl);
   await openedTab.waitForSelector("#public-copy");
   assert.equal(openedTab.url(), fixtureUrl);
