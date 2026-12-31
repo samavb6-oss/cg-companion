@@ -518,7 +518,11 @@ try {
   await page.focus("#other-action");
   await page.keyboard.press("Enter");
   assert.equal(await page.evaluate(() => window.otherActionCount || 0), 0);
-  console.log("PASS: Enter activation of other page controls is blocked while click is armed.");
+  await page.focus("#safe-action");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  assert.equal(await page.evaluate(() => window.fixtureActionCount || 0), 0);
+  console.log("PASS: keyboard activation of both other controls and the selected target is blocked while click is armed.");
   await page.mouse.click(safeActionPoint.x, safeActionPoint.y);
   await page.waitForFunction(() => window.fixtureActionCount === 1);
   const actionStatus = await page.evaluate(() =>
@@ -559,6 +563,12 @@ try {
       }, true);
     }
   });
+  await page.focus("#type-target");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  assert.equal(await page.$eval("#type-target", (element) => element.value), "ORIGINAL");
+  assert.equal(await page.evaluate(() => window.typeInputCount || 0), 0);
+  console.log("PASS: Enter and Space cannot confirm armed text replacement.");
   await page.mouse.click(typeTargetPoint.x, typeTargetPoint.y);
   try {
     await page.waitForFunction(() => document.querySelector("#type-target")?.value === "CG typed text", { timeout: 10000 });
