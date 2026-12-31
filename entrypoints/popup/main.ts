@@ -599,9 +599,17 @@ attachButton.addEventListener("click", async () => {
         const restrictedActionPattern =
           /\b(?:buy|sell|trade|trading|order|orders|place order|submit|cancel|modify|market|limit|stop loss|take profit|position|square off|exit position|withdraw|deposit|transfer|payment|checkout|purchase|quantity|qty|shares|lots|symbol|trigger price|limit price)\b/i;
         const restrictedPagePattern =
-          /\b(?:broker|brokerage|trading|trade|stocks?|equities|demat|portfolio|marketwatch|holdings|positions?|orders?|funds|forex|crypto|exchange)\b/i;
+          /\b(?:broker|brokerage|trading|trade|stocks?|equities|demat|portfolio|marketwatch|holdings|positions?|orders?|funds|forex|crypto|exchange|account\s+balance|available\s+margin|open\s+positions|profit\s+and\s+loss|p&l|buying\s+power|available\s+funds|net\s+liquidation|margin\s+used)\b/i;
         const isRestrictedActionTarget = (element: Element) => {
-          const pageContext = [location.hostname, location.pathname, document.title].join(" ");
+          // Include a bounded sample of rendered page text so generic dashboard
+          // titles and unlabeled controls still inherit a conservative page-level
+          // block when account/position context identifies financial activity.
+          const pageContext = [
+            location.hostname,
+            location.pathname,
+            document.title,
+            document.body?.innerText?.slice(0, 20000),
+          ].filter(Boolean).join(" ");
           const targetContext = [
             element.textContent,
             element.getAttribute("aria-label"),
