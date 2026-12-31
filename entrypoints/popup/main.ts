@@ -1083,10 +1083,23 @@ readButton.addEventListener("click", async () => {
 });
 
 captureButton.addEventListener("click", async () => {
+  const tab = await getActiveTab().catch((error) => {
+    setStatus(error instanceof Error ? error.message : "Could not identify the webpage to capture.");
+    return null;
+  });
+  if (!tab) return;
+
+  // In a real action popup, the webpage remains the active tab behind the
+  // popup. In the Gecko smoke-test harness, the popup is opened as an ordinary
+  // extension tab, so activate the authorised source tab before capture and
+  // restore the test popup afterwards.
+  const popupTab = await browser.tabs.getCurrent();
+  const shouldRestorePopup = Boolean(popupTab?.id && !tab.active);
   try {
-    const tab = await getActiveTab();
-    // Capture the active tab in the source page's own window. Do not activate
-    // it here: switching windows can dismiss a real extension action popup.
+    if (!tab.id || typeof tab.windowId !== "number") {
+      throw new Error("The source browser window could not be identified.");
+    }
+    if (!tab.active) await browser.tabs.update(tab.id, { active: true });
     const image = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
     previewNode.src = image;
     previewNode.hidden = false;
@@ -1095,6 +1108,10 @@ captureButton.addEventListener("click", async () => {
     setStatus("Visible viewport captured locally. Copy it to paste into ChatGPT when you're ready.");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not capture the visible tab.");
+  } finally {
+    if (shouldRestorePopup && popupTab?.id) {
+      try { await browser.tabs.update(popupTab.id, { active: true }); } catch { /* Popup tab may have closed. */ }
+    }
   }
 });
 
