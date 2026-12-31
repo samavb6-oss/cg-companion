@@ -672,6 +672,12 @@ try {
     button.textContent = "Continue";
     button.style.cssText = "position:fixed;left:24px;top:150px;z-index:100000;";
     button.onclick = () => { window.restrictionRaceActionCount = (window.restrictionRaceActionCount || 0) + 1; };
+    button.addEventListener("pointerdown", () => {
+      window.restrictionRacePointerCount = (window.restrictionRacePointerCount || 0) + 1;
+    });
+    button.addEventListener("mousedown", () => {
+      window.restrictionRaceMouseCount = (window.restrictionRaceMouseCount || 0) + 1;
+    });
     document.body.append(button);
   });
   await page.evaluate(() => {
@@ -701,6 +707,10 @@ try {
     document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent?.includes("became restricted")
   );
   assert.equal(await page.evaluate(() => window.restrictionRaceActionCount || 0), 0);
+  assert.equal(await page.evaluate(() => window.restrictionRacePointerCount || 0), 0,
+    "page pointerdown handlers must not run while a page action is armed");
+  assert.equal(await page.evaluate(() => window.restrictionRaceMouseCount || 0), 0,
+    "page mousedown handlers must not run while a page action is armed");
   await page.evaluate(() => {
     document.getElementById("restriction-race-action")?.remove();
     document.getElementById("restriction-race-context")?.remove();
