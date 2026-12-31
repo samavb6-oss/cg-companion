@@ -861,7 +861,7 @@ attachButton.addEventListener("click", async () => {
             let current: Element | null = element;
             while (current) {
               const style = window.getComputedStyle(current);
-              if (style.display === "none" || style.contentVisibility === "hidden") return true;
+              if (style.display === "none" || style.contentVisibility === "hidden" || style.opacity === "0") return true;
               current = current.parentElement;
             }
             const ownStyle = window.getComputedStyle(element);
