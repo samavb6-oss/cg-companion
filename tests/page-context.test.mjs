@@ -94,6 +94,10 @@ test("excludes content hidden by live CSS styles", () => {
           CONTENT_VISIBILITY_HIDDEN_SENTINEL
           <canvas aria-label="Content hidden canvas label"></canvas>
         </div>
+        <div class="css-opacity-zero">
+          OPACITY_ZERO_SENTINEL
+          <img alt="Transparent image label">
+        </div>
         <figure><figcaption>Visible caption text <span class="css-display-none">CSS_HIDDEN_CAPTION_SENTINEL</span></figcaption><svg><text>Visible SVG text <tspan class="css-display-none">CSS_HIDDEN_SVG_TEXT_SENTINEL</tspan></text></svg></figure>
       </main>
     </body></html>
@@ -109,13 +113,15 @@ test("excludes content hidden by live CSS styles", () => {
       let display = "block";
       let visibility = "visible";
       let contentVisibility = "visible";
+      let opacity = "1";
       while (current) {
         if (current.classList?.contains("css-display-none")) display = "none";
         if (current.classList?.contains("css-visibility-hidden")) visibility = "hidden";
         if (current.classList?.contains("css-content-hidden")) contentVisibility = "hidden";
+        if (current.classList?.contains("css-opacity-zero")) opacity = "0";
         current = current.parentElement;
       }
-      return { display, visibility, contentVisibility };
+      return { display, visibility, contentVisibility, opacity };
     },
   };
   try {
@@ -130,6 +136,8 @@ test("excludes content hidden by live CSS styles", () => {
       "CSS hidden SVG label",
       "Visibility hidden image label",
       "Content hidden canvas label",
+      "OPACITY_ZERO_SENTINEL",
+      "Transparent image label",
       "CSS_HIDDEN_CAPTION_SENTINEL",
       "CSS_HIDDEN_SVG_TEXT_SENTINEL",
     ]) {
