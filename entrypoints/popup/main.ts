@@ -382,6 +382,7 @@ attachButton.addEventListener("click", async () => {
           .tool-group summary { padding:9px 10px; color:#cbd5e1; font-size:12px; font-weight:750; cursor:pointer; }
           .tool-group[open] summary { border-bottom:1px solid #263449; }
           .tool-group-content { padding:0 10px 10px; }
+          .tool-group:not([open]) > .tool-group-content { display:none; }
           .message { margin:0 0 11px; color:#cbd5e1; }
           .actions { display:flex; flex-wrap:wrap; gap:7px; }
           .primary { background:#2563eb; border-color:#3b82f6; }
