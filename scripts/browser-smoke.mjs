@@ -288,6 +288,38 @@ try {
   await popup.waitForSelector("#read");
   console.log("PASS: explicit ChatGPT handoff opens a blank URL with no page context or prompt submission.");
 
+  // Verify the combined handoff copies filtered page context before opening
+  // ChatGPT. Mock only the clipboard boundary; the page read and tab creation
+  // still run through the real extension code in the browser.
+  let copiedContext = "";
+  await popup.exposeFunction("__cgCaptureClipboard", (value) => { copiedContext = String(value); });
+  await popup.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: (value) => window.__cgCaptureClipboard(value) },
+    });
+  });
+  const handoffTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith("https://chatgpt.com/"),
+    { timeout: 10000 },
+  );
+  await popup.click("#handoff-chatgpt");
+  const handoffTarget = await handoffTargetPromise;
+  const handoffPage = await handoffTarget.asPage();
+  await handoffPage.waitForFunction(() => location.href === "https://chatgpt.com/", { timeout: 15000 });
+  assert.ok(copiedContext.includes("Browser integration fixture"));
+  assert.ok(copiedContext.includes("This ordinary article text should be readable by CG Companion."));
+  assert.ok(!copiedContext.includes("DO_NOT_COLLECT_INPUT_VALUE"));
+  assert.ok(!copiedContext.includes("DO_NOT_COLLECT_TEXTAREA_VALUE"));
+  assert.ok(!copiedContext.includes("PRIVATE_QUERY_VALUE"));
+  assert.equal(handoffPage.url(), "https://chatgpt.com/");
+  await handoffPage.close();
+  await page.bringToFront();
+  await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
+  popup = await openExtensionPopup(browser, page, extension);
+  await popup.waitForSelector("#read");
+  console.log("PASS: one-click handoff copies filtered page context and opens ChatGPT without auto-submitting it.");
+
   await popup.click("#read");
   await popup.waitForFunction(() => {
     const context = document.querySelector("#context");
