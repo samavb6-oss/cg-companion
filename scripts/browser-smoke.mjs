@@ -802,13 +802,25 @@ try {
   } else {
     assert.equal(openedTab.type(), "page");
     const session = await openedTab.createCDPSession();
+    await session.send("Page.enable");
     await session.send("Runtime.enable");
-    const readiness = await session.send("Runtime.evaluate", {
-      expression: "document.readyState === 'complete' && Boolean(document.querySelector('#public-copy'))",
-      returnByValue: true,
-    });
-    assert.equal(readiness.result.value, true,
-      "The newly opened tab must finish loading the fixture document.");
+    let readiness = null;
+    let loaded = false;
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      const result = await session.send("Runtime.evaluate", {
+        expression: "({readyState: document.readyState, hasPublicCopy: Boolean(document.querySelector('#public-copy'))})",
+        returnByValue: true,
+      });
+      readiness = result.result?.value ?? null;
+      if (readiness?.readyState === "complete" && readiness?.hasPublicCopy === true) {
+        loaded = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.equal(loaded, true,
+      "The newly opened tab must finish loading the fixture document. State: " + JSON.stringify(readiness));
     await session.detach();
   }
   await page.bringToFront();
