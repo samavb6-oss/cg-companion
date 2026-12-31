@@ -373,12 +373,11 @@ try {
   console.log("PASS: dictation enforces processLocally=true, renders transcript text and stops cleanly (mocked recognition engine).");
 
   await popup.click("#attach");
-  if (directPopupMode && !popup.isClosed()) {
-    await popup.close();
-    await page.bringToFront();
-  }
   try {
-    await page.waitForFunction(() => Boolean(document.getElementById("cg-companion-root")));
+    // Keep the tab-based popup alive until its asynchronous scripting call
+    // has injected the companion. Closing it immediately can cancel the
+    // in-flight extension context in Vivaldi.
+    await page.waitForFunction(() => Boolean(document.getElementById("cg-companion-root")), { timeout: 10000 });
   } catch (error) {
     const diagnostic = await page.evaluate(() => ({
       url: location.href,
@@ -396,6 +395,10 @@ try {
         readyState: document.readyState,
       })).catch((popupError) => ({ error: String(popupError).slice(0, 240) }));
     throw new Error(`Floating companion did not attach after popup action: ${JSON.stringify({ page: diagnostic, popup: popupDiagnostic })}`, { cause: error });
+  }
+  if (directPopupMode && !popup.isClosed()) {
+    await popup.close();
+    await page.bringToFront();
   }
   console.log("PASS: popup adds the floating companion to the active page.");
 
