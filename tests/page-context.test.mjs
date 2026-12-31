@@ -233,6 +233,7 @@ test("floating panel page reader applies the full privacy exclusion set", () => 
   assert.notEqual(end, -1, "Floating panel copy action should follow the reader.");
   const reader = popupSource.slice(start, end);
   assert.match(reader, /window\.getComputedStyle\(element\)/, "Floating panel reader should exclude CSS-hidden content.");
+  assert.match(reader, /style\.opacity === "0"/, "Floating panel reader should exclude fully transparent content.");
   for (const selector of [
     "[role='button']",
     "[role='textbox']",
