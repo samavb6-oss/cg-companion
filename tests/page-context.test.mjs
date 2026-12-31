@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { parseHTML } from "linkedom";
 import { collectPageContext } from "../utils/page-context.ts";
 
@@ -128,5 +129,25 @@ test("includes accessible image and visual labels without exposing image URLs", 
     else globalThis.document = previousDocument;
     if (previousLocation === undefined) delete globalThis.location;
     else globalThis.location = previousLocation;
+  }
+});
+
+
+test("floating panel page reader applies the full privacy exclusion set", () => {
+  const popupSource = readFileSync(new URL("../entrypoints/popup/main.ts", import.meta.url), "utf8");
+  const start = popupSource.indexOf('read.addEventListener("click"');
+  const end = popupSource.indexOf('copy.addEventListener("click"', start);
+  assert.notEqual(start, -1, "Floating panel page reader should exist.");
+  assert.notEqual(end, -1, "Floating panel copy action should follow the reader.");
+  const reader = popupSource.slice(start, end);
+  for (const selector of [
+    "[role='button']",
+    "[role='textbox']",
+    "[inert]",
+    "[aria-hidden='true']",
+    "[hidden]",
+    "[contenteditable]:not([contenteditable='false'])",
+  ]) {
+    assert.ok(reader.includes(selector), `Floating panel reader is missing privacy exclusion: ${selector}`);
   }
 });
