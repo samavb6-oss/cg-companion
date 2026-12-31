@@ -594,10 +594,36 @@ attachButton.addEventListener("click", async () => {
         } | null = null;
         const savedOutlines = new Map<Element, { outline: string; outlineOffset: string }>();
 
+        // Fail closed for form controls and obvious financial/order actions.
+        // Page-action controls are convenience features, never trading or payment automation.
+        const restrictedActionPattern =
+          /\b(?:buy|sell|trade|trading|order|orders|place order|submit|cancel|modify|market|limit|stop loss|take profit|position|square off|exit position|withdraw|deposit|transfer|payment|checkout|purchase|quantity|qty|shares|lots|symbol|trigger price|limit price)\b/i;
+        const restrictedPagePattern =
+          /\b(?:broker|brokerage|trading|trade|stocks?|equities|demat|portfolio|marketwatch|holdings|positions?|orders?|funds|forex|crypto|exchange)\b/i;
+        const isRestrictedActionTarget = (element: Element) => {
+          const pageContext = [location.hostname, location.pathname, document.title].join(" ");
+          const targetContext = [
+            element.textContent,
+            element.getAttribute("aria-label"),
+            element.getAttribute("title"),
+            element.getAttribute("name"),
+            element.getAttribute("id"),
+            element.getAttribute("data-testid"),
+            element.getAttribute("value"),
+            element.getAttribute("placeholder"),
+            element.closest("label")?.textContent,
+            element.closest("[role='group'], fieldset")?.textContent?.slice(0, 300),
+          ].filter(Boolean).join(" ");
+          return Boolean(element.closest("form")) ||
+            restrictedPagePattern.test(pageContext) ||
+            restrictedActionPattern.test(targetContext);
+        };
+
         const isTextEntryTarget = (element: Element | null): element is HTMLInputElement | HTMLTextAreaElement => {
+          if (!element || isRestrictedActionTarget(element)) return false;
           if (element instanceof HTMLTextAreaElement) return !element.disabled && !element.readOnly;
           if (element instanceof HTMLInputElement) {
-            return ["text", "email", "search", "url", "tel", "number"].includes(element.type) &&
+            return ["text", "email", "search", "url", "tel"].includes(element.type) &&
               !element.disabled && !element.readOnly;
           }
           return false;
@@ -727,8 +753,8 @@ attachButton.addEventListener("click", async () => {
         const performTyping = () => {
           const target = selectedElement;
           const text = typeEntry.value;
-          if (!target || !isTextEntryTarget(target) || text.length === 0) {
-            status.textContent = "Select a supported text field and enter text first.";
+          if (!target || !isTextEntryTarget(target) || isRestrictedActionTarget(target) || text.length === 0) {
+            cancelTargetAction("This field is inside a form or appears related to financial, order, or payment activity. CG Companion will not type into it.");
             return;
           }
           try {
@@ -939,6 +965,20 @@ attachButton.addEventListener("click", async () => {
             }
             const interactive = candidate.closest("a, button, input, select, textarea, [role='button'], [role='link'], [onclick]");
             selectedElement = interactive && !host.contains(interactive) ? interactive : candidate;
+            if (isRestrictedActionTarget(selectedElement)) {
+              const blockedTarget = selectedElement;
+              selectedElement = null;
+              cleanupSelectionOverlay();
+              restoreOutline(blockedTarget);
+              armClickButton.disabled = true;
+              armTypingButton.disabled = true;
+              cancelActionButton.disabled = true;
+              typeEntry.hidden = true;
+              typeEntry.value = "";
+              actionPreview.hidden = true;
+              status.textContent = "Blocked: this target is inside a form or appears related to financial, trading, order, or payment activity. CG Companion will not click or type here.";
+              return;
+            }
             cleanupSelectionOverlay();
             highlightElement(selectedElement);
             armClickButton.disabled = false;
@@ -993,6 +1033,10 @@ attachButton.addEventListener("click", async () => {
             cancelTargetAction("The selected target is no longer available.");
             return;
           }
+          if (isRestrictedActionTarget(selectedElement)) {
+            cancelTargetAction("This target appears related to financial, trading, order, or payment activity. CG Companion will not interact with it.");
+            return;
+          }
           if (mode === "type" && (!isTextEntryTarget(selectedElement) || typeEntry.value.length === 0)) {
             status.textContent = "Select a supported text field and enter text first.";
             return;
@@ -1009,6 +1053,13 @@ attachButton.addEventListener("click", async () => {
           const guardPointer = (event: PointerEvent | MouseEvent) => {
             if (event.target instanceof Node && host.contains(event.target)) return;
             if (isSelectedTarget(event.target)) {
+              if (selectedElement && isRestrictedActionTarget(selectedElement)) {
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                cancelTargetAction("This target is now restricted because it appears related to financial, trading, order, or payment activity.");
+                return;
+              }
               if (armedMode === "type") {
                 event.stopPropagation();
                 event.stopImmediatePropagation();
