@@ -665,10 +665,25 @@ try {
       if (event.composedPath().includes(link)) record("document-capture", event);
     }, true);
     const hit = document.elementFromPoint(point.x, point.y);
+    const host = document.getElementById("cg-companion-root");
+    const panel = host?.shadowRoot?.querySelector(".panel");
+    const body = host?.shadowRoot?.querySelector(".body");
+    const rect = (element) => {
+      if (!element) return null;
+      const r = element.getBoundingClientRect();
+      return {x:r.x,y:r.y,width:r.width,height:r.height,top:r.top,bottom:r.bottom};
+    };
+    const shadowHit = host?.shadowRoot?.elementFromPoint(point.x, point.y);
     window.__cgUrlHitTest = {
       hitsCompanionHost: hit?.id === "cg-companion-root",
       hitTag: hit?.tagName || "none",
-      linkRect: (() => { const r = link.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height}; })(),
+      shadowHitTag: shadowHit?.tagName || "none",
+      shadowHitId: shadowHit?.id || "",
+      hostRect: rect(host),
+      panelRect: rect(panel),
+      bodyRect: rect(body),
+      bodyScroll: body ? {top:body.scrollTop,height:body.clientHeight,scrollHeight:body.scrollHeight,overflow:getComputedStyle(body).overflowY} : null,
+      linkRect: rect(link),
       viewport: {width:innerWidth,height:innerHeight},
     };
   }, finalOpenUrlPoint);
