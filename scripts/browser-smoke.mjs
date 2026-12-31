@@ -627,22 +627,33 @@ try {
     { timeout: 5000 },
   );
   console.log("Fixture focus verified immediately before URL click.");
-  // Recalculate after bringing the fixture back to the foreground: focus changes
-  // can shift viewport/layout, making previously captured mouse coordinates stale.
-  const finalOpenUrlPoint = await page.evaluate(() => {
+  // The link can be below the floating panel's clipped scroll viewport even
+  // while its rectangle remains inside the browser viewport. Scroll its own
+  // shadow-DOM scroll container before calculating a real mouse click point.
+  await page.evaluate(() => {
     const link = document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-open-url");
+    if (!link) throw new Error("Confirmed URL link disappeared before scrolling into view.");
+    link.scrollIntoView({ block: "center", inline: "nearest" });
+  });
+  // Recalculate after focus restoration and scrolling: both can change layout.
+  const finalOpenUrlPoint = await page.evaluate(() => {
+    const host = document.getElementById("cg-companion-root");
+    const link = host?.shadowRoot?.querySelector("#cg-open-url");
     if (!link) throw new Error("Confirmed URL link disappeared before the real click.");
     const rect = link.getBoundingClientRect();
+    const panelRect = host.shadowRoot.querySelector(".panel").getBoundingClientRect();
     return {
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
       visible: rect.width > 0 && rect.height > 0 &&
+        rect.left >= panelRect.left && rect.top >= panelRect.top &&
+        rect.right <= panelRect.right && rect.bottom <= panelRect.bottom &&
         rect.left >= 0 && rect.top >= 0 &&
         rect.right <= window.innerWidth && rect.bottom <= window.innerHeight,
     };
   });
   assert.equal(finalOpenUrlPoint.visible, true,
-    "The confirmed URL link must remain visible after fixture focus is restored.");
+    "The confirmed URL link must be fully visible inside the panel after scrolling and focus restoration.");
   await page.evaluate((point) => { window.__cgOpenUrlPoint = point; }, finalOpenUrlPoint);
   await page.evaluate((point) => {
     const link = document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-open-url");
