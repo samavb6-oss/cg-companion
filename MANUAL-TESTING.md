@@ -4,9 +4,9 @@ Use this checklist to record hands-on results in the actual browser and desktop 
 
 ## Test setup
 
-- Use the included [local safe test fixture](manual-test/fixture.html), served only on the local computer, or a non-sensitive public webpage.
+- The local safe test fixture is inside `cg-companion-0.1.0-sources.zip`, not the unpacked browser-build folders. Extract that source ZIP into a separate folder; the fixture is at `manual-test/fixture.html` inside it. You can also use a non-sensitive public webpage.
 - Do not use pages containing private messages, account details, payment information, passwords, or trading/order controls.
-- To serve the fixture, open a terminal at the repository root and run:
+- To serve the fixture, open a terminal in the extracted source folder (the folder containing `manual-test/`) and run:
 
   ```sh
   python3 -m http.server 8000 --bind 127.0.0.1 --directory manual-test
