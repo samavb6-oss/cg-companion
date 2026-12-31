@@ -11,10 +11,11 @@ export function collectPageContext() {
     return { title: document.title, url: safeUrl, text: "" };
   }
 
+  const excludedContentSelector =
+    "input, textarea, select, button, [role='button'], form, [contenteditable]:not([contenteditable='false']), [role='textbox'], [inert], script, style, noscript, iframe, object, embed";
+
   const safeCopy = source.cloneNode(true) as HTMLElement;
-  safeCopy.querySelectorAll(
-    "input, textarea, select, button, form, [contenteditable]:not([contenteditable='false']), [role='textbox'], script, style, noscript, iframe, object, embed"
-  ).forEach((node) => node.remove());
+  safeCopy.querySelectorAll(excludedContentSelector).forEach((node) => node.remove());
 
   const text = (safeCopy.innerText || safeCopy.textContent || "")
     .replace(/\s+/g, " ")
@@ -34,7 +35,12 @@ export function collectPageContext() {
     "img[alt], img[title], figure, svg[aria-label], svg title, svg text, [role='img'][aria-label], [role='figure'][aria-label], canvas[aria-label], canvas[title]"
   );
   visualNodes.forEach((node) => {
-    if (node.closest("[aria-hidden='true'], [hidden]")) return;
+    // Visual labels are collected from the live DOM in a separate pass, so
+    // apply the same privacy exclusions as the cloned article-text pass.
+    if (node.closest(
+      "form, button, [role='button'], [role='textbox'], [contenteditable]:not([contenteditable='false']), [inert], [aria-hidden='true'], [hidden]"
+    )) return;
+
     const tag = node.tagName.toLowerCase();
     if (tag === "figure") {
       const caption = node.querySelector("figcaption");
