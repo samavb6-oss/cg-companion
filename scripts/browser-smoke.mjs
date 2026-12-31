@@ -19,11 +19,14 @@ const fixture = `<!doctype html>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
     <button id="safe-action" type="button" onclick="window.fixtureActionCount = (window.fixtureActionCount || 0) + 1">Confirm click target</button>
     <button id="other-action" type="button" onclick="window.otherActionCount = (window.otherActionCount || 0) + 1">Other action</button>
-    <form id="type-form" onsubmit="window.typeFormSubmitted = (window.typeFormSubmitted || 0) + 1; return false;">
+    <section id="ordinary-type-fixture">
       <label>Type target <input id="type-target" type="text" value="ORIGINAL" oninput="window.typeInputCount = (window.typeInputCount || 0) + 1"></label>
+      <label>Ordinary textarea <textarea>ORDINARY_TEXTAREA_FIXTURE</textarea></label>
+    </section>
+    <form id="blocked-form" onsubmit="window.typeFormSubmitted = (window.typeFormSubmitted || 0) + 1; return false;">
       <label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
       <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
-      <button type="button">Form action</button>
+      <button id="form-action" type="button" onclick="window.formActionCount = (window.formActionCount || 0) + 1">Form action</button>
     </form>
     <div contenteditable="true">DO_NOT_COLLECT_EDITABLE_VALUE</div>
   </main>
@@ -551,12 +554,27 @@ try {
   await page.mouse.click(typeTargetPoint.x, typeTargetPoint.y);
   await page.waitForFunction(() => document.querySelector("#type-target")?.value === "CG typed text");
   assert.equal(await page.evaluate(() => window.typeInputCount || 0), 1);
-  assert.equal(await page.evaluate(() => window.typeFormSubmitted || 0), 0);
   const typingStatus = await page.evaluate(() =>
     document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent || ""
   );
   assert.ok(typingStatus.includes("Text entered. The form was not submitted."));
-  console.log("PASS: selected text field is replaced only after arming and a second click; the form is not submitted.");
+  console.log("PASS: ordinary standalone text field is replaced only after arming and a second click.");
+
+  // Form controls remain blocked even when their labels look harmless.
+  await page.evaluate(() => {
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-select-target")?.click();
+  });
+  const formActionPoint = await page.$eval("#form-action", (element) => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+  await page.mouse.click(formActionPoint.x, formActionPoint.y);
+  await page.waitForFunction(() =>
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent?.includes("Blocked: this target is inside a form")
+  );
+  assert.equal(await page.evaluate(() => window.formActionCount || 0), 0);
+  assert.equal(await page.evaluate(() => window.typeFormSubmitted || 0), 0);
+  console.log("PASS: form-contained controls are blocked before a page click can occur.");
 
   await page.evaluate(() => {
     const root = document.getElementById("cg-companion-root");
