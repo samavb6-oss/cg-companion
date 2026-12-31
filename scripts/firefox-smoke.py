@@ -367,6 +367,7 @@ def main() -> None:
             raise AssertionError(f"{browser_name} Navigation accordion was not found.")
         navigation_group.find_element(By.TAG_NAME, "summary").click()
         url_entry = panel_shadow.find_element(By.ID, "cg-url-entry")
+        url_entry.click()
         url_entry.send_keys("javascript:alert(1)")
         panel_shadow.find_element(By.ID, "cg-preview-url").click()
         rejected_link_state = driver.execute_script(
