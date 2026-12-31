@@ -72,7 +72,13 @@ try {
   assert.match(result.body, /Permission probe page/);
   console.log("PASS: isolated Puppeteer action grants activeTab and scripting access.");
 } finally {
-  if (browser) await browser.close();
-  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
-  await fs.rm(extensionDir, { recursive: true, force: true });
+  try {
+    if (browser) await browser.close();
+  } finally {
+    try {
+      await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    } finally {
+      await fs.rm(extensionDir, { recursive: true, force: true });
+    }
+  }
 }
