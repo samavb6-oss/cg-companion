@@ -551,8 +551,35 @@ try {
   await page.evaluate(() => {
     document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-arm-typing")?.click();
   });
+  await page.evaluate(() => {
+    window.__cgTypeActionEvents = [];
+    for (const eventName of ["pointerdown", "mousedown", "mouseup", "click", "focus", "input", "change"]) {
+      document.querySelector("#type-target")?.addEventListener(eventName, (event) => {
+        window.__cgTypeActionEvents.push({ type: event.type, target: event.target?.id || event.target?.tagName });
+      }, true);
+    }
+  });
   await page.mouse.click(typeTargetPoint.x, typeTargetPoint.y);
-  await page.waitForFunction(() => document.querySelector("#type-target")?.value === "CG typed text");
+  try {
+    await page.waitForFunction(() => document.querySelector("#type-target")?.value === "CG typed text", { timeout: 10000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => {
+      const root = document.getElementById("cg-companion-root");
+      const shadow = root?.shadowRoot;
+      const field = document.querySelector("#type-target");
+      return {
+        value: field?.value,
+        activeElement: document.activeElement?.id || document.activeElement?.tagName,
+        status: shadow?.querySelector(".status")?.textContent,
+        preview: shadow?.querySelector("#cg-action-preview")?.textContent,
+        typingArmedButtonDisabled: shadow?.querySelector("#cg-arm-typing")?.disabled,
+        typingInputDisabled: shadow?.querySelector("#cg-type-text")?.disabled,
+        events: window.__cgTypeActionEvents || [],
+        page: { hostname: location.hostname, pathname: location.pathname, title: document.title },
+      };
+    });
+    throw new Error(`Standalone text-field action did not complete. Diagnostic: ${JSON.stringify(diagnostic)}. Original: ${error.message}`);
+  }
   assert.equal(await page.evaluate(() => window.typeInputCount || 0), 1);
   const typingStatus = await page.evaluate(() =>
     document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent || ""
