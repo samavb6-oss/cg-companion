@@ -636,8 +636,17 @@ try {
     const root = document.getElementById("cg-companion-root")?.shadowRoot;
     const body = root?.querySelector(".body");
     if (!body) throw new Error("Companion scroll container disappeared before URL click.");
-    // Record the browser's actual scroll result; this is diagnostic only.
-    link.scrollIntoView({ block: "center", inline: "nearest" });
+    // The scroll body extends a few pixels below the clipped panel, so
+    // scrollIntoView can consider the anchor visible without scrolling it.
+    // Move the body's own scroll position until the full link clears the panel.
+    const panel = root.querySelector(".panel");
+    const linkRect = link.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const requiredScroll = Math.max(0, linkRect.bottom - panelRect.bottom + 12);
+    body.scrollTop = Math.min(
+      body.scrollHeight - body.clientHeight,
+      body.scrollTop + Math.ceil(requiredScroll),
+    );
     window.__cgScrollProbe = {
       bodyScrollTop: body.scrollTop,
       bodyClientHeight: body.clientHeight,
