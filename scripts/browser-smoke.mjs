@@ -183,6 +183,13 @@ try {
       { timeout: 10000 },
     );
     assert.equal(baselineTarget.url(), baselineUrl);
+    // The native-anchor control creates a second ordinary webpage. Close it
+    // before testing the extension action so getActiveTab() selects the
+    // original fixture rather than this newer baseline tab.
+    const baselinePage = await baselineTarget.page();
+    if (baselinePage && !baselinePage.isClosed()) await baselinePage.close();
+    await page.bringToFront();
+    await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
     await page.evaluate(() => document.getElementById("cg-native-anchor-baseline")?.remove());
     await page.bringToFront();
     await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
@@ -381,11 +388,13 @@ try {
       bodyText: (document.body?.innerText || "").slice(0, 500),
       activeElement: document.activeElement?.tagName || "",
     }));
-    const popupDiagnostic = await popup.evaluate(() => ({
-      status: document.querySelector("#status")?.textContent || "",
-      pageUrl: location.origin + location.pathname,
-      readyState: document.readyState,
-    })).catch((popupError) => ({ error: String(popupError).slice(0, 240) }));
+    const popupDiagnostic = directPopupMode && popup.isClosed()
+      ? { closedAfterAttachAction: true }
+      : await popup.evaluate(() => ({
+        status: document.querySelector("#status")?.textContent || "",
+        pageUrl: location.origin + location.pathname,
+        readyState: document.readyState,
+      })).catch((popupError) => ({ error: String(popupError).slice(0, 240) }));
     throw new Error(`Floating companion did not attach after popup action: ${JSON.stringify({ page: diagnostic, popup: popupDiagnostic })}`, { cause: error });
   }
   console.log("PASS: popup adds the floating companion to the active page.");
