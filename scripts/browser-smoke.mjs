@@ -80,12 +80,20 @@ async function waitForNewPage(
     lastSnapshot = pageTargets.map((target) => {
       let url = "";
       try { url = target.url(); } catch {}
-      return { url: url ? (() => {
-        try {
-          const parsed = new URL(url);
-          return parsed.origin + parsed.pathname;
-        } catch { return "unavailable"; }
-      })() : "blank" };
+      const existedBefore = previousTargets.has(target);
+      const wasBlankBefore = previousBlankTargets.has(target);
+      return {
+        url: url ? (() => {
+          try {
+            const parsed = new URL(url);
+            return parsed.origin + parsed.pathname;
+          } catch { return "unavailable"; }
+        })() : "blank",
+        matchesExpectedUrl: matchesUrl(url),
+        existedBefore,
+        wasBlankBefore,
+        eligibleAsNewTab: (!existedBefore || wasBlankBefore),
+      };
     });
     for (const target of pageTargets) {
       const existedBefore = previousTargets.has(target);
