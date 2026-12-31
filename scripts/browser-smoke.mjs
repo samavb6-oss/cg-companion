@@ -633,7 +633,21 @@ try {
   await page.evaluate(() => {
     const link = document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-open-url");
     if (!link) throw new Error("Confirmed URL link disappeared before scrolling into view.");
+    const root = document.getElementById("cg-companion-root")?.shadowRoot;
+    const body = root?.querySelector(".body");
+    if (!body) throw new Error("Companion scroll container disappeared before URL click.");
+    // Record the browser's actual scroll result; this is diagnostic only.
     link.scrollIntoView({ block: "center", inline: "nearest" });
+    window.__cgScrollProbe = {
+      bodyScrollTop: body.scrollTop,
+      bodyClientHeight: body.clientHeight,
+      bodyScrollHeight: body.scrollHeight,
+      linkTop: link.getBoundingClientRect().top,
+      linkBottom: link.getBoundingClientRect().bottom,
+      bodyTop: body.getBoundingClientRect().top,
+      bodyBottom: body.getBoundingClientRect().bottom,
+      panelBottom: root.querySelector(".panel").getBoundingClientRect().bottom,
+    };
   });
   // Recalculate after focus restoration and scrolling: both can change layout.
   const finalOpenUrlPoint = await page.evaluate(() => {
@@ -642,6 +656,7 @@ try {
     if (!link) throw new Error("Confirmed URL link disappeared before the real click.");
     const rect = link.getBoundingClientRect();
     const panelRect = host.shadowRoot.querySelector(".panel").getBoundingClientRect();
+    console.log("URL scroll probe: " + JSON.stringify(window.__cgScrollProbe));
     return {
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
