@@ -738,7 +738,16 @@ try {
           return {id,tag:element.tagName,display:style.display,position:style.position,zIndex:style.zIndex,margin:style.margin,transform:style.transform,offsetTop:element.offsetTop,offsetHeight:element.offsetHeight,scrollHeight:element.scrollHeight,parent:element.parentElement?.className || element.parentElement?.id || element.parentElement?.tagName};
         });
       })(),
-      navState: (() => { const details = host.shadowRoot.querySelector("details.tool-group:nth-of-type(2)"); return {detailsOpen:details?.open ?? null, navigationOpen:host.shadowRoot.querySelectorAll("details[open]").length}; })(),
+      navState: (() => {
+        const link = host.shadowRoot.querySelector("#cg-open-url");
+        const ancestors = [];
+        for (let element = link; element && element !== host.shadowRoot; element = element.parentElement) {
+          const r = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          ancestors.push({tag:element.tagName,id:element.id,className:typeof element.className==="string"?element.className:"",open:element.open ?? null,display:style.display,position:style.position,overflow:style.overflow,top:r.top,bottom:r.bottom,offsetTop:element.offsetTop,offsetHeight:element.offsetHeight});
+        }
+        return {details:[...host.shadowRoot.querySelectorAll("details")].map((element)=>({className:element.className,open:element.open})),ancestors,bodyChildren:[...host.shadowRoot.querySelector(".body").children].map((element)=>({tag:element.tagName,id:element.id,className:typeof element.className==="string"?element.className:"",top:element.getBoundingClientRect().top,bottom:element.getBoundingClientRect().bottom,offsetTop:element.offsetTop,offsetHeight:element.offsetHeight}))};
+      })(),
       shadowStack: host?.shadowRoot?.elementsFromPoint(point.x, point.y).slice(0,6).map((element) => ({tag:element.tagName,id:element.id,className:typeof element.className==="string"?element.className:"",pointerEvents:getComputedStyle(element).pointerEvents})),
       viewport: {width:innerWidth,height:innerHeight},
     };
