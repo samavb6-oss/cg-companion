@@ -628,7 +628,7 @@ try {
   );
   console.log("Fixture focus verified immediately before URL click.");
   await page.evaluate((point) => { window.__cgOpenUrlPoint = point; }, openUrlPoint);
-  await page.evaluate(() => {
+  await page.evaluate((point) => {
     const link = document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-open-url");
     if (!link) throw new Error("Confirmed URL link disappeared before diagnostic setup.");
     window.__cgUrlClickDiagnostics = [];
@@ -648,14 +648,14 @@ try {
     document.addEventListener("click", (event) => {
       if (event.composedPath().includes(link)) record("document-capture", event);
     }, true);
-    const hit = document.elementFromPoint(window.__cgOpenUrlPoint.x, window.__cgOpenUrlPoint.y);
+    const hit = document.elementFromPoint(point.x, point.y);
     window.__cgUrlHitTest = {
       hitsCompanionHost: hit?.id === "cg-companion-root",
       hitTag: hit?.tagName || "none",
       linkRect: (() => { const r = link.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height}; })(),
       viewport: {width:innerWidth,height:innerHeight},
     };
-  });
+  }, openUrlPoint);
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
   // Poll page and target state instead of relying on targetcreated /
