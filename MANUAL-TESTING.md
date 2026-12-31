@@ -75,10 +75,12 @@ Use the fixture's harmless button and plain text input. Do not test against cont
 
 - [ ] Scroll down and Top controls operate on the current page.
 - [ ] First click selects the fixture's harmless button and displays its label/risk preview without incrementing the counter.
+- [ ] While a click action is armed, press Enter and Space with the selected button focused; neither key may increment the counter.
 - [ ] The counter increments only after explicitly arming the action and confirming with a second physical click.
 - [ ] Cancel/Escape clears a pending action.
 - [ ] Keyboard activation of other controls is blocked while an action is armed.
-- [ ] Confirmed text replacement works on the harmless text input.
+- [ ] While text replacement is armed, press Enter and Space with the selected text field focused; neither key may replace its value.
+- [ ] Confirmed text replacement works only after the required physical click on the harmless text input.
 - [ ] Existing field content is not exposed in the panel and no form is submitted.
 - [ ] URL preview hides query strings and fragments; opening the example.com HTTP(S) destination requires a user click.
 
