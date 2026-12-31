@@ -1101,12 +1101,14 @@ attachButton.addEventListener("click", async () => {
             if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") return;
             if (event.target instanceof Node && host.contains(event.target)) return;
             if (isSelectedTarget(event.target)) {
-              if (armedMode === "type") {
-                event.preventDefault();
-                event.stopPropagation();
-                event.stopImmediatePropagation();
-                performTyping();
-              }
+              // Confirmation is deliberately a second physical click, never a
+              // keyboard activation. Keep the target armed until that click.
+              event.preventDefault();
+              event.stopPropagation();
+              event.stopImmediatePropagation();
+              status.textContent = armedMode === "type"
+                ? "Typing is armed. Click the highlighted field to confirm; keyboard activation is disabled."
+                : "Click is armed. Click the highlighted target to confirm; keyboard activation is disabled.";
               return;
             }
             event.preventDefault();
