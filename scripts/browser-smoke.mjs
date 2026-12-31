@@ -627,20 +627,60 @@ try {
     { timeout: 5000 },
   );
   console.log("Fixture focus verified immediately before URL click.");
+  await page.evaluate(() => {
+    const link = document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-open-url");
+    if (!link) throw new Error("Confirmed URL link disappeared before diagnostic setup.");
+    window.__cgUrlClickDiagnostics = [];
+    const record = (phase, event) => window.__cgUrlClickDiagnostics.push({
+      phase,
+      trusted: event.isTrusted,
+      defaultPrevented: event.defaultPrevented,
+      button: event.button,
+      targetIsLink: event.target === link,
+      composedPathIncludesLink: event.composedPath().includes(link),
+      hrefOriginPath: (() => { try { const u = new URL(link.href); return u.origin + u.pathname; } catch { return "invalid"; } })(),
+      target: link.target,
+      connected: link.isConnected,
+    });
+    link.addEventListener("click", (event) => record("capture", event), true);
+    link.addEventListener("click", (event) => queueMicrotask(() => record("bubble-after-handler", event)));
+    document.addEventListener("click", (event) => {
+      if (event.composedPath().includes(link)) record("document-capture", event);
+    }, true);
+    const hit = document.elementFromPoint(window.__cgOpenUrlPoint.x, window.__cgOpenUrlPoint.y);
+    window.__cgUrlHitTest = {
+      hitsCompanionHost: hit?.id === "cg-companion-root",
+      hitTag: hit?.tagName || "none",
+      linkRect: (() => { const r = link.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height}; })(),
+      viewport: {width:innerWidth,height:innerHeight},
+    };
+  });
+  await page.evaluate((point) => { window.__cgOpenUrlPoint = point; }, openUrlPoint);
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
   // Poll page and target state instead of relying on targetcreated /
   // targetchanged event timing. Chromium can create the tab as about:blank
   // and commit its destination before Puppeteer's target waiter observes it.
-  const openedTab = await waitForNewPage(
-    browser,
-    pagesBeforeOpen,
-    targetsBeforeOpen,
-    previousBlankPages,
-    previousBlankTargets,
-    (url) => url === fixtureUrl,
-    10000,
-  );
+  let openedTab;
+  try {
+    openedTab = await waitForNewPage(
+      browser,
+      pagesBeforeOpen,
+      targetsBeforeOpen,
+      previousBlankPages,
+      previousBlankTargets,
+      (url) => url === fixtureUrl,
+      10000,
+    );
+  } catch (error) {
+    const diagnostics = await page.evaluate(() => ({
+      clickEvents: window.__cgUrlClickDiagnostics || [],
+      hitTest: window.__cgUrlHitTest || null,
+      status: document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent || "",
+      pages: [...document.querySelectorAll("#cg-companion-root")].length,
+    }));
+    throw new Error(String(error) + " URL click diagnostics (query/fragment omitted): " + JSON.stringify(diagnostics));
+  }
   assert.equal(openedTab.url(), fixtureUrl);
   await openedTab.waitForSelector("#public-copy", { timeout: 15000 });
   if (!openedTab.isClosed()) await openedTab.close();
