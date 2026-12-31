@@ -627,7 +627,23 @@ try {
     { timeout: 5000 },
   );
   console.log("Fixture focus verified immediately before URL click.");
-  await page.evaluate((point) => { window.__cgOpenUrlPoint = point; }, openUrlPoint);
+  // Recalculate after bringing the fixture back to the foreground: focus changes
+  // can shift viewport/layout, making previously captured mouse coordinates stale.
+  const finalOpenUrlPoint = await page.evaluate(() => {
+    const link = document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-open-url");
+    if (!link) throw new Error("Confirmed URL link disappeared before the real click.");
+    const rect = link.getBoundingClientRect();
+    return {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      visible: rect.width > 0 && rect.height > 0 &&
+        rect.left >= 0 && rect.top >= 0 &&
+        rect.right <= window.innerWidth && rect.bottom <= window.innerHeight,
+    };
+  });
+  assert.equal(finalOpenUrlPoint.visible, true,
+    "The confirmed URL link must remain visible after fixture focus is restored.");
+  await page.evaluate((point) => { window.__cgOpenUrlPoint = point; }, finalOpenUrlPoint);
   await page.evaluate((point) => {
     const link = document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-open-url");
     if (!link) throw new Error("Confirmed URL link disappeared before diagnostic setup.");
@@ -655,8 +671,8 @@ try {
       linkRect: (() => { const r = link.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height}; })(),
       viewport: {width:innerWidth,height:innerHeight},
     };
-  }, openUrlPoint);
-  await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
+  }, finalOpenUrlPoint);
+  await page.mouse.click(finalOpenUrlPoint.x, finalOpenUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
   // Poll page and target state instead of relying on targetcreated /
   // targetchanged event timing. Chromium can create the tab as about:blank
