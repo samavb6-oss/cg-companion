@@ -829,7 +829,7 @@ attachButton.addEventListener("click", async () => {
             return;
           }
           const safeCopy = source.cloneNode(true) as HTMLElement;
-          safeCopy.querySelectorAll("input, textarea, select, button, form, [contenteditable]:not([contenteditable='false']), [role='textbox'], script, style, noscript, iframe, object, embed").forEach((node) => node.remove());
+          safeCopy.querySelectorAll("input, textarea, select, button, [role='button'], form, [contenteditable]:not([contenteditable='false']), [role='textbox'], [inert], [aria-hidden='true'], [hidden], script, style, noscript, iframe, object, embed").forEach((node) => node.remove());
           const text = (safeCopy.innerText || safeCopy.textContent || "").replace(/\s+/g, " ").trim().slice(0, 12000);
           const safeUrl = location.origin + location.pathname;
           pageContext = "TITLE: " + document.title + "\nURL: " + safeUrl + "\n\n" + text;
