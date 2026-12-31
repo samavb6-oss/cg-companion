@@ -374,8 +374,14 @@ attachButton.addEventListener("click", async () => {
           button { border:1px solid #475569; border-radius:9px; background:#1e293b; color:#f8fafc; padding:8px 10px; font:inherit; cursor:pointer; }
           button:hover { background:#334155; }
           button:focus-visible { outline:2px solid #60a5fa; outline-offset:2px; }
+          .header-controls { display:flex; align-items:center; gap:6px; }
+          .minimize { padding:4px 9px; }
           .close { padding:4px 9px; }
           .body { max-height:calc(80vh - 52px); overflow-y:auto; padding:12px 14px 14px; overscroll-behavior:contain; }
+          .tool-group { margin-top:10px; border:1px solid #263449; border-radius:10px; background:#0d1727; }
+          .tool-group summary { padding:9px 10px; color:#cbd5e1; font-size:12px; font-weight:750; cursor:pointer; }
+          .tool-group[open] summary { border-bottom:1px solid #263449; }
+          .tool-group-content { padding:0 10px 10px; }
           .message { margin:0 0 11px; color:#cbd5e1; }
           .actions { display:flex; flex-wrap:wrap; gap:7px; }
           .primary { background:#2563eb; border-color:#3b82f6; }
@@ -406,6 +412,19 @@ attachButton.addEventListener("click", async () => {
         const brand = document.createElement("span");
         brand.className = "brand";
         brand.textContent = "CG Companion";
+        const headerControls = document.createElement("div");
+        headerControls.className = "header-controls";
+        const minimize = document.createElement("button");
+        minimize.className = "minimize";
+        minimize.type = "button";
+        minimize.textContent = "Minimise";
+        minimize.setAttribute("aria-expanded", "true");
+        minimize.setAttribute("aria-controls", "cg-companion-body");
+        minimize.addEventListener("click", () => {
+          body.hidden = !body.hidden;
+          minimize.textContent = body.hidden ? "Expand" : "Minimise";
+          minimize.setAttribute("aria-expanded", String(!body.hidden));
+        });
         const close = document.createElement("button");
         close.className = "close";
         close.type = "button";
@@ -416,7 +435,8 @@ attachButton.addEventListener("click", async () => {
           window.speechSynthesis?.cancel();
           host.remove();
         });
-        header.append(brand, close);
+        headerControls.append(minimize, close);
+        header.append(brand, headerControls);
 
         header.addEventListener("pointerdown", (event) => {
           if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
@@ -464,6 +484,12 @@ attachButton.addEventListener("click", async () => {
         stopSpeech.type = "button";
         stopSpeech.textContent = "Stop voice";
         stopSpeech.disabled = true;
+        const pageActionsGroup = document.createElement("details");
+        pageActionsGroup.className = "tool-group";
+        const pageActionsSummary = document.createElement("summary");
+        pageActionsSummary.textContent = "Page actions · confirmation required";
+        const pageActionsContent = document.createElement("div");
+        pageActionsContent.className = "tool-group-content";
         const handsLabel = document.createElement("p");
         handsLabel.className = "hands-label";
         handsLabel.textContent = "Page actions · confirm before clicking";
@@ -504,6 +530,12 @@ attachButton.addEventListener("click", async () => {
         scrollTopButton.type = "button";
         scrollTopButton.id = "cg-scroll-top";
         scrollTopButton.textContent = "Top";
+        const navigationGroup = document.createElement("details");
+        navigationGroup.className = "tool-group";
+        const navigationSummary = document.createElement("summary");
+        navigationSummary.textContent = "Navigation · preview before opening";
+        const navigationContent = document.createElement("div");
+        navigationContent.className = "tool-group-content";
         const navigationLabel = document.createElement("p");
         navigationLabel.className = "navigation-label";
         navigationLabel.textContent = "Navigate · HTTP(S) only; opens a new tab after confirmation";
@@ -1047,8 +1079,13 @@ attachButton.addEventListener("click", async () => {
 
         actions.append(read, copy, selection, speak, stopSpeech);
         handsActions.append(scrollDownButton, scrollTopButton, selectTargetButton, armClickButton, armTypingButton, cancelActionButton);
+        pageActionsContent.append(handsLabel, handsActions, typeEntry);
+        pageActionsGroup.append(pageActionsSummary, pageActionsContent);
         navigationActions.append(urlEntry, previewUrlButton, openUrlLink);
-        body.append(message, actions, handsLabel, handsActions, typeEntry, navigationLabel, navigationActions, urlPreview, status, output, actionPreview);
+        navigationContent.append(navigationLabel, navigationActions, urlPreview);
+        navigationGroup.append(navigationSummary, navigationContent);
+        body.id = "cg-companion-body";
+        body.append(message, actions, pageActionsGroup, navigationGroup, status, output, actionPreview);
         panel.append(header, body);
         shadow.append(style, panel);
         document.documentElement.append(host);
