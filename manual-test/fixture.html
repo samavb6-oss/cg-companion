@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CG Companion safe manual test page</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.55 system-ui, sans-serif; }
+    body { max-width: 760px; margin: 0 auto; padding: 1.5rem; color: #172033; }
+    header { position: sticky; top: 0; padding: .75rem 1rem; background: #eef3fa; border: 1px solid #ccd6e4; }
+    section { margin: 1.5rem 0; padding: 1rem; border: 1px solid #ccd6e4; border-radius: .6rem; }
+    label { display: block; margin: .75rem 0 .25rem; font-weight: 600; }
+    input, textarea, button { box-sizing: border-box; max-width: 100%; padding: .55rem; font: inherit; }
+    textarea { width: 100%; min-height: 5rem; }
+    .long-content p { margin: 1.25rem 0; }
+    .muted { color: #526078; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>CG Companion manual test fixture</strong>
+    <span class="muted"> — local, harmless, no external scripts</span>
+  </header>
+
+  <main>
+    <h1>Safe page for browser checks</h1>
+    <p>This page is a local fixture for testing CG Companion. It contains ordinary article text, inert controls and clearly labelled dummy values. Nothing is submitted or sent anywhere.</p>
+
+    <section aria-labelledby="page-reading">
+      <h2 id="page-reading">Page reading</h2>
+      <p>Visible article text: the quick brown fox jumps over the lazy dog.</p>
+      <p>Second paragraph: this page can be used to check the title, headings and readable text collected by the extension.</p>
+    </section>
+
+    <section aria-labelledby="safe-actions">
+      <h2 id="safe-actions">Harmless click target</h2>
+      <p>Clicking this button only changes the counter on this page. It does not submit a form or contact a server.</p>
+      <button id="safe-button" type="button">Increment local counter</button>
+      <p aria-live="polite">Local counter: <output id="counter">0</output></p>
+    </section>
+
+    <section aria-labelledby="text-entry">
+      <h2 id="text-entry">Text replacement test</h2>
+      <p>Use this ordinary text input to test the confirmed replacement flow. Its initial dummy value should not be exposed in extracted page context.</p>
+      <label for="safe-input">Harmless text input</label>
+      <input id="safe-input" type="text" value="DO_NOT_COLLECT_INPUT_VALUE">
+      <label for="safe-textarea">Harmless textarea</label>
+      <textarea id="safe-textarea">DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
+      <p class="muted">There is deliberately no form and no submit button.</p>
+    </section>
+
+    <section aria-labelledby="private-fields">
+      <h2 id="private-fields">Dummy fields that must stay private</h2>
+      <p>These are synthetic test values only. The extension should not include their values in page context.</p>
+      <label for="dummy-password">Dummy password field</label>
+      <input id="dummy-password" type="password" value="DO_NOT_COLLECT_PASSWORD_VALUE">
+      <label for="dummy-email">Dummy email field</label>
+      <input id="dummy-email" type="email" value="DO_NOT_COLLECT_EMAIL_VALUE">
+      <label for="dummy-editable">Dummy editable region</label>
+      <div id="dummy-editable" contenteditable="true" role="textbox" aria-label="Dummy editable region">DO_NOT_COLLECT_EDITABLE_VALUE</div>
+    </section>
+
+    <section aria-labelledby="url-preview">
+      <h2 id="url-preview">Safe URL preview</h2>
+      <p>Use the link preview control to confirm query strings and fragments are hidden before navigation.</p>
+      <a href="https://example.com/cg-companion-test?private=DO_NOT_SHOW_QUERY#DO_NOT_SHOW_FRAGMENT">Example.com safe destination (external)</a>
+    </section>
+
+    <section class="long-content" aria-labelledby="long-page">
+      <h2 id="long-page">Long-page screenshot area</h2>
+      <p>Section one: this repeated local content helps test full-page capture and whether the original scroll position is restored.</p>
+      <p>Section two: no images, fonts, stylesheets or scripts are loaded from external websites.</p>
+      <p>Section three: the sticky header can help reveal repeated fixed or sticky elements in stitched screenshots.</p>
+      <p>Section four: capture the full page and inspect the resulting image for missing or duplicated content.</p>
+      <p>Section five: this page is intentionally simple and safe for manual extension checks.</p>
+      <p>Section six: scroll down before full-page capture so the scroll position restoration can be checked.</p>
+    </section>
+  </main>
+
+  <script>
+    const counter = document.querySelector("#counter");
+    let count = 0;
+    document.querySelector("#safe-button").addEventListener("click", () => {
+      count += 1;
+      counter.textContent = String(count);
+    });
+  </script>
+</body>
+</html>
