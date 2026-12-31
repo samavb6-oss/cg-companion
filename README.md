@@ -31,8 +31,10 @@ Accessible visual labels are metadata supplied by the webpage, not computer visi
 ## Development
 Requires Node.js 20+ and npm.
 
+Use `npm ci` for a reproducible install from the committed lockfile. If you intentionally change dependencies, use `npm install` and commit both `package.json` and `package-lock.json` together.
+
 ```sh
-npm install
+npm ci
 npm run dev
 npm run build
 npm run build:firefox
