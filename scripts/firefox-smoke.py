@@ -38,11 +38,14 @@ FIXTURE = """<!doctype html>
     <p id="public-copy">This ordinary article text should be readable by CG Companion.</p>
     <button id="safe-action" type="button" onclick="window.fixtureActionCount = (window.fixtureActionCount || 0) + 1">Confirm click target</button>
     <button id="other-action" type="button" onclick="window.otherActionCount = (window.otherActionCount || 0) + 1">Other action</button>
-    <form id="type-form" onsubmit="window.typeFormSubmitted = (window.typeFormSubmitted || 0) + 1; return false;">
+    <section id="ordinary-type-fixture">
       <label>Type target <input id="type-target" type="text" value="ORIGINAL" oninput="window.typeInputCount = (window.typeInputCount || 0) + 1"></label>
+      <label>Ordinary textarea <textarea>ORDINARY_TEXTAREA_FIXTURE</textarea></label>
+    </section>
+    <form id="blocked-form" onsubmit="window.typeFormSubmitted = (window.typeFormSubmitted || 0) + 1; return false;">
       <label>Private test field <input value="DO_NOT_COLLECT_INPUT_VALUE"></label>
       <textarea>DO_NOT_COLLECT_TEXTAREA_VALUE</textarea>
-      <button type="button">Form action</button>
+      <button id="form-action" type="button" onclick="window.formActionCount = (window.formActionCount || 0) + 1">Form action</button>
     </form>
     <div contenteditable="true">DO_NOT_COLLECT_EDITABLE_VALUE</div>
   </main>
