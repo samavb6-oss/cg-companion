@@ -36,7 +36,7 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Inspect dependency audit findings
         run: |
@@ -206,6 +206,14 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 --max-time 300 \
             "https://cdn.waterfox.com/waterfox/releases/${WATERFOX_VERSION}/Linux_x86_64/waterfox-${WATERFOX_VERSION}.tar.bz2" \
             --output "${WATERFOX_ARCHIVE}"
+          WATERFOX_CHECKSUM="${WATERFOX_ARCHIVE}.sha512"
+          curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 --max-time 60 \
+            "https://cdn.waterfox.com/waterfox/releases/${WATERFOX_VERSION}/Linux_x86_64/waterfox-${WATERFOX_VERSION}.tar.bz2.sha512" \
+            --output "${WATERFOX_CHECKSUM}"
+          (
+            cd "${RUNNER_TEMP}"
+            sha512sum --check "${WATERFOX_CHECKSUM}"
+          )
           test "$(stat -c%s "${WATERFOX_ARCHIVE}")" -gt 100000000
           mkdir -p "${WATERFOX_DIR}"
           tar -xjf "${WATERFOX_ARCHIVE}" --strip-components=1 -C "${WATERFOX_DIR}"
