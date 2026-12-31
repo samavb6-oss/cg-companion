@@ -64,4 +64,6 @@ Stop if a permission prompt or behaviour differs from what you expect. You can r
 
 ## 6. Record compatibility results
 
+Use the [manual browser validation checklist](MANUAL-TESTING.md) to record results consistently across browsers.
+
 Automated CI browser tests are not a substitute for checking the actual browser profile and desktop environment. Record the browser name/version and whether each feature worked, especially microphone permission, local dictation, screenshot clipboard paste and full-page capture. Do not report a browser as manually verified until those checks have been completed in that browser.
