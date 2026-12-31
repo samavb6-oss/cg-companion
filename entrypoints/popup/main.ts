@@ -62,10 +62,11 @@ let recordingBlob: Blob | null = null;
 let recordingUrl: string | null = null;
 
 async function getActiveTab() {
-  // The popup can itself become the active tab/window after the action opens.
-  // Always inspect all tab IDs; do not assume the popup's active tab is the
-  // webpage on which the user invoked the extension.
-  const candidates = await browser.tabs.query({});
+  // Keep lookup scoped to the window where the user opened the extension.
+  // In a real action popup, the source webpage is the active tab. In the
+  // Gecko smoke-test harness, the extension page may be active, so retain
+  // the last-accessed fallback within this same window.
+  const candidates = await browser.tabs.query({ lastFocusedWindow: true });
   const ordered = [...candidates].sort(
     (a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0),
   );
