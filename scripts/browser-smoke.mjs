@@ -725,6 +725,10 @@ try {
       bodyRect: rect(body),
       bodyScroll: body ? {top:body.scrollTop,height:body.clientHeight,scrollHeight:body.scrollHeight,overflow:getComputedStyle(body).overflowY} : null,
       linkRect: rect(link),
+      outputRect: rect(host?.shadowRoot?.querySelector("#cg-page-output")),
+      actionPreviewRect: rect(host?.shadowRoot?.querySelector("#cg-action-preview")),
+      statusRect: rect(host?.shadowRoot?.querySelector(".status")),
+      shadowStack: host?.shadowRoot?.elementsFromPoint(point.x, point.y).slice(0,6).map((element) => ({tag:element.tagName,id:element.id,className:typeof element.className==="string"?element.className:"",pointerEvents:getComputedStyle(element).pointerEvents})),
       viewport: {width:innerWidth,height:innerHeight},
     };
   }, finalOpenUrlPoint);
