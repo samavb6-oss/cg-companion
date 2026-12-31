@@ -12,6 +12,7 @@ const copyScreenshotButton = document.querySelector<HTMLButtonElement>("#copy-sc
 const regionButton = document.querySelector<HTMLButtonElement>("#capture-region")!;
 const fullPageButton = document.querySelector<HTMLButtonElement>("#capture-full-page")!;
 const copyButton = document.querySelector<HTMLButtonElement>("#copy")!;
+const openChatGPTButton = document.querySelector<HTMLButtonElement>("#open-chatgpt")!;
 const titleNode = document.querySelector<HTMLElement>("#page-title")!;
 const urlNode = document.querySelector<HTMLElement>("#page-url")!;
 const statusNode = document.querySelector<HTMLElement>("#status")!;
@@ -1061,6 +1062,15 @@ attachButton.addEventListener("click", async () => {
     );
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Could not attach CG to this page.");
+  }
+});
+
+openChatGPTButton.addEventListener("click", async () => {
+  try {
+    await browser.tabs.create({ url: "https://chatgpt.com/", active: true });
+    setStatus("ChatGPT opened in a new tab. Copy page context separately and paste it yourself; nothing was sent.");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Could not open ChatGPT.");
   }
 });
 
