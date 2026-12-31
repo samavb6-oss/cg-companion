@@ -13,6 +13,8 @@ export function collectPageContext() {
 
   const excludedContentSelector =
     "input, textarea, select, button, [role='button'], form, [contenteditable]:not([contenteditable='false']), [role='textbox'], [inert], script, style, noscript, iframe, object, embed";
+  const excludedVisualTextSelector =
+    excludedContentSelector + ", [aria-hidden='true'], [hidden]";
 
   const safeCopy = source.cloneNode(true) as HTMLElement;
   safeCopy.querySelectorAll(excludedContentSelector).forEach((node) => node.remove());
@@ -30,6 +32,12 @@ export function collectPageContext() {
     seenLabels.add(label);
     visualLabels.push(label);
   };
+  const readSafeText = (element: Element) => {
+    if (element.matches(excludedVisualTextSelector)) return "";
+    const copy = element.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(excludedVisualTextSelector).forEach((node) => node.remove());
+    return copy.textContent || "";
+  };
 
   const visualNodes = source.querySelectorAll(
     "img[alt], img[title], figure, svg[aria-label], svg title, svg text, [role='img'][aria-label], [role='figure'][aria-label], canvas[aria-label], canvas[title]"
@@ -44,7 +52,7 @@ export function collectPageContext() {
     const tag = node.tagName.toLowerCase();
     if (tag === "figure") {
       const caption = node.querySelector("figcaption");
-      if (caption) addLabel("Figure: " + (caption.textContent || ""));
+      if (caption) addLabel("Figure: " + readSafeText(caption));
       return;
     }
     if (tag === "title" && node.closest("svg")) {
