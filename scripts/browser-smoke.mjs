@@ -297,6 +297,9 @@ try {
   // The exact blank destination above verifies that no page context was
   // encoded into the handoff URL.
   await chatgptPage.close();
+  // Direct-popup compatibility mode opens the popup as a normal tab. Close
+  // that test tab to match the real browser-action popup's dismissal.
+  if (directPopupMode && !popup.isClosed()) await popup.close();
   await page.bringToFront();
   await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
   // The real browser-action popup was dismissed when ChatGPT opened.
@@ -331,6 +334,8 @@ try {
   assert.ok(!copiedContext.includes("PRIVATE_QUERY_VALUE"));
   assert.equal(handoffPage.url(), "https://chatgpt.com/");
   await handoffPage.close();
+  // Match native browser-action behavior: its popup closes when a new tab opens.
+  if (directPopupMode && !popup.isClosed()) await popup.close();
   await page.bringToFront();
   await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
   popup = await openExtensionPopup(browser, page, extension);
