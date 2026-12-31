@@ -19,23 +19,25 @@ export function collectPageContext() {
   // innerText on a detached clone can fall back to textContent and include
   // content hidden by page CSS. Pair source and clone descendants before
   // removing anything, then exclude elements hidden in the live document.
+  const isVisuallyHidden = (element: Element) => {
+    if (typeof window === "undefined" || typeof window.getComputedStyle !== "function") return false;
+    let current: Element | null = element;
+    while (current) {
+      const style = window.getComputedStyle(current);
+      if (style.display === "none" || style.contentVisibility === "hidden") return true;
+      current = current.parentElement;
+    }
+    const ownStyle = window.getComputedStyle(element);
+    return ownStyle.visibility === "hidden" || ownStyle.visibility === "collapse";
+  };
   const sourceElements = Array.from(source.querySelectorAll("*"));
   const copyElements = Array.from(safeCopy.querySelectorAll("*"));
-  if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
-    sourceElements.forEach((element, index) => {
-      const copy = copyElements[index];
-      if (!copy) return;
-      const style = window.getComputedStyle(element);
-      if (
-        style.display === "none" ||
-        style.visibility === "hidden" ||
-        style.visibility === "collapse" ||
-        style.contentVisibility === "hidden"
-      ) {
-        copy.remove();
-      }
-    });
-  }
+  sourceElements.forEach((element, index) => {
+    const copy = copyElements[index];
+    if (!copy) return;
+    if (isVisuallyHidden(element)) copy.remove();
+  });
+  if (isVisuallyHidden(source)) safeCopy.replaceChildren();
   safeCopy.querySelectorAll(excludedContentSelector).forEach((node) => node.remove());
 
   const text = (safeCopy.innerText || safeCopy.textContent || "")
@@ -63,8 +65,8 @@ export function collectPageContext() {
   );
   visualNodes.forEach((node) => {
     // Visual labels are collected from the live DOM in a separate pass, so
-    // apply the same privacy exclusions as the cloned article-text pass.
-    if (node.closest(excludedContentSelector)) return;
+    // apply the same privacy and computed-visibility exclusions as article text.
+    if (node.closest(excludedContentSelector) || isVisuallyHidden(node)) return;
 
     const tag = node.tagName.toLowerCase();
     if (tag === "figure") {
