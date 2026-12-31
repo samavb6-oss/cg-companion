@@ -627,6 +627,7 @@ try {
     { timeout: 5000 },
   );
   console.log("Fixture focus verified immediately before URL click.");
+  await page.evaluate((point) => { window.__cgOpenUrlPoint = point; }, openUrlPoint);
   await page.evaluate(() => {
     const link = document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-open-url");
     if (!link) throw new Error("Confirmed URL link disappeared before diagnostic setup.");
@@ -655,7 +656,6 @@ try {
       viewport: {width:innerWidth,height:innerHeight},
     };
   });
-  await page.evaluate((point) => { window.__cgOpenUrlPoint = point; }, openUrlPoint);
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
   // Poll page and target state instead of relying on targetcreated /
