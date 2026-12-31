@@ -12,9 +12,7 @@ export function collectPageContext() {
   }
 
   const excludedContentSelector =
-    "input, textarea, select, button, [role='button'], form, [contenteditable]:not([contenteditable='false']), [role='textbox'], [inert], script, style, noscript, iframe, object, embed";
-  const excludedVisualTextSelector =
-    excludedContentSelector + ", [aria-hidden='true'], [hidden]";
+    "input, textarea, select, button, [role='button'], form, [contenteditable]:not([contenteditable='false']), [role='textbox'], [inert], [aria-hidden='true'], [hidden], script, style, noscript, iframe, object, embed";
 
   const safeCopy = source.cloneNode(true) as HTMLElement;
   safeCopy.querySelectorAll(excludedContentSelector).forEach((node) => node.remove());
@@ -33,9 +31,9 @@ export function collectPageContext() {
     visualLabels.push(label);
   };
   const readSafeText = (element: Element) => {
-    if (element.matches(excludedVisualTextSelector)) return "";
+    if (element.matches(excludedContentSelector)) return "";
     const copy = element.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll(excludedVisualTextSelector).forEach((node) => node.remove());
+    copy.querySelectorAll(excludedContentSelector).forEach((node) => node.remove());
     return copy.textContent || "";
   };
 
@@ -45,9 +43,7 @@ export function collectPageContext() {
   visualNodes.forEach((node) => {
     // Visual labels are collected from the live DOM in a separate pass, so
     // apply the same privacy exclusions as the cloned article-text pass.
-    if (node.closest(
-      "form, button, [role='button'], [role='textbox'], [contenteditable]:not([contenteditable='false']), [inert], [aria-hidden='true'], [hidden]"
-    )) return;
+    if (node.closest(excludedContentSelector)) return;
 
     const tag = node.tagName.toLowerCase();
     if (tag === "figure") {
