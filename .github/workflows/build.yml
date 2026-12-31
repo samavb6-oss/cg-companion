@@ -31,7 +31,7 @@ jobs:
           tar -xzf "${RUNNER_TEMP}/source.tar.gz" --strip-components=1 -C "${GITHUB_WORKSPACE}"
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -249,7 +249,7 @@ jobs:
         run: npm run zip:firefox
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cg-companion-builds
           path: .output/**
