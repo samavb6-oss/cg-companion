@@ -133,6 +133,19 @@ test("includes accessible image and visual labels without exposing image URLs", 
 });
 
 
+test("floating panel blocks form and financial page actions", () => {
+  const popupSource = readFileSync(new URL("../entrypoints/popup/main.ts", import.meta.url), "utf8");
+  assert.match(popupSource, /const restrictedActionPattern/);
+  assert.match(popupSource, /const restrictedPagePattern/);
+  assert.match(popupSource, /Boolean\(element\.closest\("form"\)\)/);
+  assert.match(popupSource, /restrictedPagePattern\.test\(pageContext\)/);
+  assert.match(popupSource, /if \(isRestrictedActionTarget\(selectedElement\)\)/);
+  assert.match(popupSource, /isRestrictedActionTarget\(target\)/);
+  assert.match(popupSource, /selectedElement && isRestrictedActionTarget\(selectedElement\)/);
+  assert.match(popupSource, /\["text", "email", "search", "url", "tel"\]/);
+  assert.doesNotMatch(popupSource, /\["text", "email", "search", "url", "tel", "number"\]/);
+});
+
 test("floating panel page reader applies the full privacy exclusion set", () => {
   const popupSource = readFileSync(new URL("../entrypoints/popup/main.ts", import.meta.url), "utf8");
   const start = popupSource.indexOf('read.addEventListener("click"');
