@@ -596,9 +596,31 @@ try {
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   });
   await page.mouse.click(formActionPoint.x, formActionPoint.y);
-  await page.waitForFunction(() =>
-    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent?.includes("Blocked: this target is inside a form")
-  );
+  try {
+    await page.waitForFunction(() =>
+      document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent?.includes("Blocked: this target is inside a form")
+    , { timeout: 10000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => {
+      const root = document.getElementById("cg-companion-root");
+      const shadow = root?.shadowRoot;
+      const status = shadow?.querySelector(".status")?.textContent || "";
+      const preview = shadow?.querySelector("#cg-action-preview")?.textContent || "";
+      const form = document.querySelector("#blocked-form");
+      const button = document.querySelector("#form-action");
+      const rect = button?.getBoundingClientRect();
+      return {
+        status,
+        preview,
+        selectedTarget: preview.match(/Selected target: ([^\\n]+)/)?.[1] || "",
+        formContainsButton: Boolean(form && button && form.contains(button)),
+        pointElement: rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)?.outerHTML?.slice(0, 240) : "",
+        formActionCount: window.formActionCount || 0,
+        typeFormSubmitted: window.typeFormSubmitted || 0,
+      };
+    });
+    throw new Error(`Form action restriction did not report the expected block. Diagnostic: ${JSON.stringify(diagnostic)}. Original: ${error.message}`);
+  }
   assert.equal(await page.evaluate(() => window.formActionCount || 0), 0);
   assert.equal(await page.evaluate(() => window.typeFormSubmitted || 0), 0);
   console.log("PASS: form-contained controls are blocked before a page click can occur.");
