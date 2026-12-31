@@ -1102,6 +1102,9 @@ try {
 
   console.log("Chromium extension runtime smoke tests passed.");
 } finally {
-  if (browser) await browser.close();
-  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  try {
+    if (browser) await browser.close();
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 }
