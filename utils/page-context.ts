@@ -21,19 +21,21 @@ export function collectPageContext() {
   // removing anything, then exclude elements hidden in the live document.
   const sourceElements = Array.from(source.querySelectorAll("*"));
   const copyElements = Array.from(safeCopy.querySelectorAll("*"));
-  sourceElements.forEach((element, index) => {
-    const copy = copyElements[index];
-    if (!copy) return;
-    const style = window.getComputedStyle(element);
-    if (
-      style.display === "none" ||
-      style.visibility === "hidden" ||
-      style.visibility === "collapse" ||
-      style.contentVisibility === "hidden"
-    ) {
-      copy.remove();
-    }
-  });
+  if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+    sourceElements.forEach((element, index) => {
+      const copy = copyElements[index];
+      if (!copy) return;
+      const style = window.getComputedStyle(element);
+      if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        style.visibility === "collapse" ||
+        style.contentVisibility === "hidden"
+      ) {
+        copy.remove();
+      }
+    });
+  }
   safeCopy.querySelectorAll(excludedContentSelector).forEach((node) => node.remove());
 
   const text = (safeCopy.innerText || safeCopy.textContent || "")
