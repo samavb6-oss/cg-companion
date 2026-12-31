@@ -15,6 +15,8 @@ test("collects article text while excluding interactive and editable content", (
         <div contenteditable="plaintext-only">private plain editor text</div>
         <div role="textbox">private textbox text</div>
         <button>private button label</button>
+        <div role="button">private custom button label</div>
+        <div inert>private inert content</div>
         <script>private script text</script>
       </main>
     </body></html>
@@ -39,6 +41,8 @@ test("collects article text while excluding interactive and editable content", (
       "private plain editor text",
       "private textbox text",
       "private button label",
+      "private custom button label",
+      "private inert content",
       "private script text",
       "secret-input-value",
     ]) {
@@ -70,8 +74,6 @@ test("limits extracted page text to 12,000 characters", () => {
   }
 });
 
-
-
 test("includes accessible image and visual labels without exposing image URLs", () => {
   const { document } = parseHTML([
     '<html><head><title>Visual report</title></head><body>',
@@ -81,6 +83,11 @@ test("includes accessible image and visual labels without exposing image URLs", 
     '<canvas aria-label="Customer growth chart"></canvas>',
     '<div role="img" aria-label="Regional sales comparison"></div>',
     '<div aria-hidden="true"><img alt="Hidden private graphic"></div>',
+    '<form><img alt="Private form graphic"><figure><figcaption>Private form caption</figcaption></figure><svg aria-label="Private form chart"></svg></form>',
+    '<div contenteditable="true"><svg aria-label="Private editor chart"><text>Private editor SVG text</text></svg><img alt="Private editor image"></div>',
+    '<div role="textbox"><canvas aria-label="Private textbox canvas"></canvas></div>',
+    '<div role="button"><svg aria-label="Private button icon"></svg></div>',
+    '<div inert><img alt="Private inert image"></div>',
     '<input value="private form value"></main></body></html>',
   ].join(""));
   const previousDocument = globalThis.document;
@@ -95,10 +102,23 @@ test("includes accessible image and visual labels without exposing image URLs", 
     assert.match(result.text, /SVG text: Q1 12% · Q2 15%/);
     assert.match(result.text, /Canvas: Customer growth chart/);
     assert.match(result.text, /Visual: Regional sales comparison/);
-    assert.equal(result.text.includes("Hidden private graphic"), false);
+    for (const privateLabel of [
+      "Hidden private graphic",
+      "Private form graphic",
+      "Private form caption",
+      "Private form chart",
+      "Private editor chart",
+      "Private editor SVG text",
+      "Private editor image",
+      "Private textbox canvas",
+      "Private button icon",
+      "Private inert image",
+      "private form value",
+    ]) {
+      assert.equal(result.text.includes(privateLabel), false, `Unexpectedly included: ${privateLabel}`);
+    }
     assert.equal(result.text.includes("images.example"), false);
     assert.equal(result.text.includes("token=private"), false);
-    assert.equal(result.text.includes("private form value"), false);
     assert.match(result.text, /not pixel analysis/);
   } finally {
     if (previousDocument === undefined) delete globalThis.document;
