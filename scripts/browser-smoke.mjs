@@ -200,32 +200,6 @@ try {
   console.log("Popup UI is ready.");
   console.log(`Chromium version: ${await browser.version()}`);
 
-  // The handoff opens only a blank ChatGPT page. It must not encode page
-  // context in the URL or trigger a prompt submission.
-  const chatgptTargetPromise = browser.waitForTarget(
-    (target) => target.type() === "page" && target.url().startsWith("https://chatgpt.com/"),
-    { timeout: 10000 },
-  );
-  await popup.click("#open-chatgpt");
-  const chatgptTarget = await chatgptTargetPromise;
-  const chatgptPage = await chatgptTarget.asPage();
-  // The target-created event can fire while the new tab still reports
-  // about:blank. Wait for the browser to commit the requested navigation
-  // before asserting the final URL.
-  await chatgptPage.waitForFunction(
-    () => location.href === "https://chatgpt.com/",
-    { timeout: 15000 },
-  );
-  assert.equal(chatgptPage.url(), "https://chatgpt.com/");
-  // Opening a new active tab closes a real browser-action popup, so
-  // the popup frame is no longer available for a status-text assertion here.
-  // The exact blank destination above verifies that no page context was
-  // encoded into the handoff URL.
-  await chatgptPage.close();
-  await page.bringToFront();
-  await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
-  console.log("PASS: explicit ChatGPT handoff opens a blank URL with no page context or prompt submission.");
-
   const tabDiagnostics = await popup.evaluate(async () => {
     const summarize = (tabs) => tabs.map((tab) => ({
       hasId: Boolean(tab.id),
@@ -275,6 +249,33 @@ try {
     return { tabCount: candidates.length, attempts };
   });
   console.log("Privacy-safe active-tab permission probe:", JSON.stringify(permissionProbe));
+
+
+  // The handoff opens only a blank ChatGPT page. It must not encode page
+  // context in the URL or trigger a prompt submission.
+  const chatgptTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith("https://chatgpt.com/"),
+    { timeout: 10000 },
+  );
+  await popup.click("#open-chatgpt");
+  const chatgptTarget = await chatgptTargetPromise;
+  const chatgptPage = await chatgptTarget.asPage();
+  // The target-created event can fire while the new tab still reports
+  // about:blank. Wait for the browser to commit the requested navigation
+  // before asserting the final URL.
+  await chatgptPage.waitForFunction(
+    () => location.href === "https://chatgpt.com/",
+    { timeout: 15000 },
+  );
+  assert.equal(chatgptPage.url(), "https://chatgpt.com/");
+  // Opening a new active tab closes a real browser-action popup, so
+  // the popup frame is no longer available for a status-text assertion here.
+  // The exact blank destination above verifies that no page context was
+  // encoded into the handoff URL.
+  await chatgptPage.close();
+  await page.bringToFront();
+  await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
+  console.log("PASS: explicit ChatGPT handoff opens a blank URL with no page context or prompt submission.");
 
   await popup.click("#read");
   await popup.waitForFunction(() => {
