@@ -789,7 +789,16 @@ attachButton.addEventListener("click", async () => {
             ) {
               throw new Error("Only safe HTTP(S) URLs can be opened.");
             }
-            const result = await browser.runtime.sendMessage({
+            // This callback runs in the injected isolated world, not in the
+            // bundled popup module. Resolve the browser API exposed by the
+            // host browser instead of relying on the popup's imported wrapper.
+            const extensionApi = globalThis as typeof globalThis & {
+              browser?: { runtime?: { sendMessage: (message: unknown) => Promise<{ ok?: boolean }> } };
+              chrome?: { runtime?: { sendMessage: (message: unknown) => Promise<{ ok?: boolean }> } };
+            };
+            const runtime = extensionApi.browser?.runtime ?? extensionApi.chrome?.runtime;
+            if (!runtime) throw new Error("The extension messaging API is unavailable on this page.");
+            const result = await runtime.sendMessage({
               type: "CG_OPEN_CONFIRMED_URL",
               url: url.href,
             });
