@@ -144,6 +144,7 @@ test("floating panel blocks form and financial page actions", () => {
   assert.match(popupSource, /selectedElement && isRestrictedActionTarget\(selectedElement\)/);
   assert.match(popupSource, /\["text", "email", "search", "url", "tel"\]/);
   assert.doesNotMatch(popupSource, /\["text", "email", "search", "url", "tel", "number"\]/);
+  assert.match(popupSource, /selectionOverlay\.style\.cssText = "position:fixed;inset:0;z-index:2147483647;/);
 });
 
 test("floating panel page reader applies the full privacy exclusion set", () => {
