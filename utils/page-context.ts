@@ -82,13 +82,13 @@ export function collectPageContext() {
       return;
     }
     if (tag === "title" && node.closest("svg")) {
-      addLabel("SVG: " + (node.textContent || ""));
+      addLabel("SVG: " + readSafeText(node));
       return;
     }
     if (tag === "text" && node.closest("svg")) {
       // SVG text may be chart labels, diagram labels, or decorative text.
       // Keep the label neutral rather than assuming every SVG is a chart.
-      addLabel("SVG text: " + (node.textContent || ""));
+      addLabel("SVG text: " + readSafeText(node));
       return;
     }
     const label = node.getAttribute("aria-label");
