@@ -42,9 +42,9 @@ A temporary add-on is removed when the browser closes. Load it again after resta
 
 ## 4. First safe test
 
-The repository includes a local, harmless test page at [manual-test/fixture.html](manual-test/fixture.html). It contains ordinary article text, dummy fields with sentinel values, a harmless counter button, a plain text input, a textarea, a safe example.com link and enough content for full-page screenshot checks. It has no external dependencies, no form submission and no network calls.
+The safe test fixture and manual checklist are included inside `cg-companion-0.1.0-sources.zip`, not in the unpacked browser-build folders. Extract that source ZIP into a separate folder. The fixture is at `manual-test/fixture.html` inside the extracted source folder. It contains ordinary article text, dummy fields with sentinel values, a harmless counter button, a plain text input, a textarea, a safe example.com link and enough content for full-page screenshot checks. It has no external dependencies, no form submission and no network calls.
 
-To serve it on the local computer only, open a terminal at the repository root and run:
+To serve it on the local computer only, open a terminal in the extracted source folder (the folder containing `manual-test/`) and run:
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory manual-test
