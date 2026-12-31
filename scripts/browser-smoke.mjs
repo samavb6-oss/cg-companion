@@ -275,6 +275,10 @@ try {
   await chatgptPage.close();
   await page.bringToFront();
   await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
+  // The real browser-action popup was dismissed when ChatGPT opened.
+  // Reopen it on the fixture tab before continuing the remaining smoke tests.
+  popup = await openExtensionPopup(browser, page, extension);
+  await popup.waitForSelector("#read");
   console.log("PASS: explicit ChatGPT handoff opens a blank URL with no page context or prompt submission.");
 
   await popup.click("#read");
