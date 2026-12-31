@@ -38,14 +38,6 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Preserve generated npm lockfile for reproducibility review
-        uses: actions/upload-artifact@v7
-        with:
-          name: generated-npm-lockfile
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 1
-
       - name: Inspect dependency audit findings
         run: |
           npm audit --json > "${RUNNER_TEMP}/npm-audit.json" || true
