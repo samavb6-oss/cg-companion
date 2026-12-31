@@ -583,7 +583,7 @@ try {
         setTimeout(() => {
           observer?.disconnect();
           resolve({ href: location.href, hasPublicCopy: false });
-        }, 5000);
+        }, 15000);
       })`,
       awaitPromise: true,
       returnByValue: true,
