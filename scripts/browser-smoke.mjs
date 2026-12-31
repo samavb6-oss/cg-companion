@@ -659,6 +659,49 @@ try {
   await page.evaluate(() => document.getElementById("generic-financial-dashboard")?.remove());
   console.log("PASS: generic dashboard actions are blocked by visible financial page context.");
 
+  // Recheck page restrictions at click time, not only pointerdown: the page
+  // may change between the two physical events while an action is armed.
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.id = "restriction-race-action";
+    button.textContent = "Continue";
+    button.style.cssText = "position:fixed;left:24px;top:150px;z-index:100000;";
+    button.onclick = () => { window.restrictionRaceActionCount = (window.restrictionRaceActionCount || 0) + 1; };
+    document.body.append(button);
+  });
+  await page.evaluate(() => {
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-select-target")?.click();
+  });
+  const raceActionPoint = await page.$eval("#restriction-race-action", (element) => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+  await page.mouse.click(raceActionPoint.x, raceActionPoint.y);
+  await page.waitForFunction(() =>
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-action-preview")?.textContent?.includes("Selected target: <button>")
+  );
+  await page.evaluate(() => {
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-arm-click")?.click();
+  });
+  await page.mouse.move(raceActionPoint.x, raceActionPoint.y);
+  await page.mouse.down();
+  await page.evaluate(() => {
+    const context = document.createElement("p");
+    context.id = "restriction-race-context";
+    context.textContent = "Account balance: 25000. Available margin: 12000. Open positions: 2.";
+    document.body.append(context);
+  });
+  await page.mouse.up();
+  await page.waitForFunction(() =>
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent?.includes("became restricted")
+  );
+  assert.equal(await page.evaluate(() => window.restrictionRaceActionCount || 0), 0);
+  await page.evaluate(() => {
+    document.getElementById("restriction-race-action")?.remove();
+    document.getElementById("restriction-race-context")?.remove();
+  });
+  console.log("PASS: a page that becomes financial between pointerdown and click is blocked at final activation.");
+
   await page.evaluate(() => {
     const root = document.getElementById("cg-companion-root");
     const shadow = root?.shadowRoot;
