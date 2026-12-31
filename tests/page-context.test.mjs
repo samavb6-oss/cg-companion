@@ -75,6 +75,60 @@ test("limits extracted page text to 12,000 characters", () => {
   }
 });
 
+test("excludes content hidden by live CSS styles", () => {
+  const { document } = parseHTML(`
+    <html><head><title>CSS visibility test</title></head><body>
+      <main>
+        <input value="private input before hidden nodes">
+        <p>Visible text remains available.</p>
+        <div class="css-display-none">DISPLAY_NONE_SENTINEL</div>
+        <section class="css-visibility-hidden">
+          <p>VISIBILITY_HIDDEN_SENTINEL</p>
+        </section>
+        <div class="css-content-hidden">CONTENT_VISIBILITY_HIDDEN_SENTINEL</div>
+      </main>
+    </body></html>
+  `);
+  const previousDocument = globalThis.document;
+  const previousLocation = globalThis.location;
+  const previousWindow = globalThis.window;
+  globalThis.document = document;
+  globalThis.location = new URL("https://example.test/css-visibility");
+  globalThis.window = {
+    getComputedStyle(element) {
+      let current = element;
+      let display = "block";
+      let visibility = "visible";
+      let contentVisibility = "visible";
+      while (current) {
+        if (current.classList?.contains("css-display-none")) display = "none";
+        if (current.classList?.contains("css-visibility-hidden")) visibility = "hidden";
+        if (current.classList?.contains("css-content-hidden")) contentVisibility = "hidden";
+        current = current.parentElement;
+      }
+      return { display, visibility, contentVisibility };
+    },
+  };
+  try {
+    const result = collectPageContext();
+    assert.match(result.text, /Visible text remains available/);
+    for (const sentinel of [
+      "DISPLAY_NONE_SENTINEL",
+      "VISIBILITY_HIDDEN_SENTINEL",
+      "CONTENT_VISIBILITY_HIDDEN_SENTINEL",
+    ]) {
+      assert.equal(result.text.includes(sentinel), false, `Unexpectedly included CSS-hidden text: ${sentinel}`);
+    }
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousLocation === undefined) delete globalThis.location;
+    else globalThis.location = previousLocation;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
+
 test("includes accessible image and visual labels without exposing image URLs", () => {
   const { document } = parseHTML([
     '<html><head><title>Visual report</title></head><body>',
