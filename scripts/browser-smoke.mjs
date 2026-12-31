@@ -200,6 +200,23 @@ try {
   console.log("Popup UI is ready.");
   console.log(`Chromium version: ${await browser.version()}`);
 
+  // The handoff opens only a blank ChatGPT page. It must not encode page
+  // context in the URL or trigger a prompt submission.
+  const chatgptTargetPromise = browser.waitForTarget(
+    (target) => target.type() === "page" && target.url().startsWith("https://chatgpt.com/"),
+    { timeout: 10000 },
+  );
+  await popup.click("#open-chatgpt");
+  const chatgptTarget = await chatgptTargetPromise;
+  const chatgptPage = await chatgptTarget.asPage();
+  assert.equal(chatgptPage.url(), "https://chatgpt.com/");
+  const handoffStatus = await popup.$eval("#status", (node) => node.textContent || "");
+  assert.match(handoffStatus, /nothing was sent/i);
+  await chatgptPage.close();
+  await page.bringToFront();
+  await page.waitForFunction(() => document.visibilityState === "visible" && document.hasFocus());
+  console.log("PASS: explicit ChatGPT handoff opens a blank URL with no page context or prompt submission.");
+
   const tabDiagnostics = await popup.evaluate(async () => {
     const summarize = (tabs) => tabs.map((tab) => ({
       hasId: Boolean(tab.id),
