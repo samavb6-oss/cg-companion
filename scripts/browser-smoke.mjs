@@ -629,47 +629,21 @@ try {
   console.log("Fixture focus verified immediately before URL click.");
   await page.mouse.click(openUrlPoint.x, openUrlPoint.y);
   console.log("Clicked the validated URL link; waiting for the new tab.");
-  // Some Vivaldi builds expose extension-opened tabs as page targets but
-  // do not provide a Puppeteer Page object for them. Wait for the exact new
-  // page target, then inspect its document through a target CDP session.
-  const openedTarget = await browser.waitForTarget(
-    (target) => target.type() === "page"
-      && (!targetsBeforeOpen.has(target) || previousBlankTargets.has(target))
-      && target.url() === fixtureUrl,
-    { timeout: 10000 },
+  // Poll page and target state instead of relying on targetcreated /
+  // targetchanged event timing. Chromium can create the tab as about:blank
+  // and commit its destination before Puppeteer's target waiter observes it.
+  const openedTab = await waitForNewPage(
+    browser,
+    pagesBeforeOpen,
+    targetsBeforeOpen,
+    previousBlankPages,
+    previousBlankTargets,
+    (url) => url === fixtureUrl,
+    10000,
   );
-  assert.equal(openedTarget.url(), fixtureUrl);
-  const openedSession = await openedTarget.createCDPSession();
-  try {
-    const openedDocument = await openedSession.send("Runtime.evaluate", {
-      expression: `new Promise((resolve) => {
-        const check = () => {
-          if (document.querySelector("#public-copy")) {
-            observer?.disconnect();
-            resolve({ href: location.href, hasPublicCopy: true });
-          }
-        };
-        let observer;
-        if (document.documentElement) {
-          observer = new MutationObserver(check);
-          observer.observe(document.documentElement, { childList: true, subtree: true });
-        }
-        check();
-        setTimeout(() => {
-          observer?.disconnect();
-          resolve({ href: location.href, hasPublicCopy: false });
-        }, 15000);
-      })`,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    assert.equal(openedDocument.result.value.href, fixtureUrl);
-    assert.equal(openedDocument.result.value.hasPublicCopy, true);
-  } finally {
-    await openedSession.detach();
-  }
-  const openedTab = await openedTarget.page();
-  if (openedTab && !openedTab.isClosed()) await openedTab.close();
+  assert.equal(openedTab.url(), fixtureUrl);
+  await openedTab.waitForSelector("#public-copy", { timeout: 15000 });
+  if (!openedTab.isClosed()) await openedTab.close();
   await page.bringToFront();
   console.log("PASS: URL navigation rejects unsafe schemes, hides query/fragment in preview, and opens the exact HTTP(S) URL in a new tab only after a click.");
 
