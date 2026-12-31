@@ -367,6 +367,21 @@ try {
   assert.ok(!popupContext.includes("DO_NOT_COLLECT_SCRIPT_VALUE"));
   console.log("PASS: popup reads the active page and filters private interactive content.");
 
+  // Observe the extension popup's outbound web requests while voice
+  // features are active. Blob URLs and extension-internal resources are
+  // intentionally excluded; any HTTP(S) request is a network boundary event.
+  const voiceNetworkRequests = [];
+  popup.on("request", (request) => {
+    try {
+      const url = new URL(request.url());
+      if (url.protocol === "http:" || url.protocol === "https:") {
+        voiceNetworkRequests.push(url.origin + url.pathname);
+      }
+    } catch {
+      // Non-web schemes (for example chrome-extension: and blob:) are local.
+    }
+  });
+
   await popup.click("#start-recording");
   await popup.waitForFunction(
     () => /Microphone is active/.test(document.querySelector("#voice-status")?.textContent || ""),
@@ -390,7 +405,12 @@ try {
   });
   assert.ok(recordedAudio.previewVisible && recordedAudio.saveEnabled && recordedAudio.size > 0);
   assert.ok(recordedAudio.mimeType.startsWith("audio/"));
-  console.log(`PASS: popup records microphone audio locally (${recordedAudio.mimeType}, ${recordedAudio.size} bytes); no upload.`);
+  assert.deepEqual(
+    voiceNetworkRequests,
+    [],
+    "Microphone recording must not trigger outbound HTTP(S) requests from the extension popup.",
+  );
+  console.log(`PASS: popup records microphone audio locally (${recordedAudio.mimeType}, ${recordedAudio.size} bytes); no outbound HTTP(S) requests.`);
 
   await popup.evaluate(() => {
     class MockLocalRecognition {
@@ -422,6 +442,11 @@ try {
   assert.ok(localDictation.transcript.includes("local dictation verified"));
   assert.equal(localDictation.requestedLocal, true);
   assert.equal(localDictation.recognitionLocal, true);
+  assert.deepEqual(
+    voiceNetworkRequests,
+    [],
+    "Local-only dictation must not trigger outbound HTTP(S) requests from the extension popup.",
+  );
   await popup.click("#stop-dictation");
   await popup.waitForFunction(() => /Dictation stopped/.test(document.querySelector("#dictation-status")?.textContent || ""));
   console.log("PASS: dictation enforces processLocally=true, renders transcript text and stops cleanly (mocked recognition engine).");
