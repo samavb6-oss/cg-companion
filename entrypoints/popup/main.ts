@@ -946,7 +946,7 @@ attachButton.addEventListener("click", async () => {
           cancelTargetAction("Previous target cleared.");
           selectionOverlay = document.createElement("div");
           selectionOverlay.setAttribute("aria-label", "Select a page element. The first click will not activate it.");
-          selectionOverlay.style.cssText = "position:fixed;inset:0;z-index:2147483646;background:rgba(59,130,246,.035);cursor:crosshair;touch-action:none;";
+          selectionOverlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(59,130,246,.035);cursor:crosshair;touch-action:none;";
           const onPointerMove = (event: PointerEvent) => {
             const candidate = findPageElement(event.clientX, event.clientY);
             if (!candidate || candidate === hoveredElement) return;
