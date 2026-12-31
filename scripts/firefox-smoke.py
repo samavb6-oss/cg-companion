@@ -294,6 +294,10 @@ def main() -> None:
 
         panel_host = driver.find_element(By.ID, "cg-companion-root")
         panel_shadow = panel_host.shadow_root
+        page_action_groups = panel_shadow.find_elements(By.CSS_SELECTOR, "details.tool-group")
+        if not page_action_groups:
+            raise AssertionError(f"{browser_name} page-actions accordion was not found.")
+        page_action_groups[0].find_element(By.TAG_NAME, "summary").click()
         panel_shadow.find_element(By.ID, "cg-scroll-down").click()
         wait.until(lambda d: d.execute_script("return window.scrollY > 0"))
         panel_shadow.find_element(By.ID, "cg-scroll-top").click()
