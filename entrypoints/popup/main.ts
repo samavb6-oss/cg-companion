@@ -1089,10 +1089,11 @@ attachButton.addEventListener("click", async () => {
                 cancelTargetAction("This target is now restricted because it appears related to financial, trading, order, or payment activity.");
                 return;
               }
-              if (armedMode === "type") {
-                event.stopPropagation();
-                event.stopImmediatePropagation();
-              }
+              // Suppress page pointer handlers for every armed action. A
+              // pointerdown handler can trigger a side effect before the
+              // final click guard gets a chance to revalidate the target.
+              event.stopPropagation();
+              event.stopImmediatePropagation();
               return;
             }
             event.preventDefault();
