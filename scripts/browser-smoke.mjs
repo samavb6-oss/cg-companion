@@ -209,6 +209,13 @@ try {
   await popup.click("#open-chatgpt");
   const chatgptTarget = await chatgptTargetPromise;
   const chatgptPage = await chatgptTarget.asPage();
+  // The target-created event can fire while the new tab still reports
+  // about:blank. Wait for the browser to commit the requested navigation
+  // before asserting the final URL.
+  await chatgptPage.waitForFunction(
+    () => location.href === "https://chatgpt.com/",
+    { timeout: 15000 },
+  );
   assert.equal(chatgptPage.url(), "https://chatgpt.com/");
   const handoffStatus = await popup.$eval("#status", (node) => node.textContent || "");
   assert.match(handoffStatus, /nothing was sent/i);
