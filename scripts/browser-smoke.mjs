@@ -635,6 +635,30 @@ try {
   assert.equal(await page.evaluate(() => window.typeFormSubmitted || 0), 0);
   console.log("PASS: form-contained controls are blocked before a page click can occur.");
 
+  // Generic dashboard titles and unlabeled controls must still be blocked
+  // when visible page copy identifies account or position activity.
+  await page.evaluate(() => {
+    const dashboard = document.createElement("section");
+    dashboard.id = "generic-financial-dashboard";
+    dashboard.style.cssText = "position:fixed;left:24px;top:90px;z-index:100000;background:white;padding:16px;color:black;";
+    dashboard.innerHTML = '<p>Account balance: 25000. Available margin: 12000. Open positions: 2.</p><button id="generic-dashboard-action" type="button" onclick="window.dashboardActionCount = (window.dashboardActionCount || 0) + 1">Continue</button>';
+    document.body.append(dashboard);
+  });
+  await page.evaluate(() => {
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-select-target")?.click();
+  });
+  const dashboardActionPoint = await page.$eval("#generic-dashboard-action", (element) => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+  await page.mouse.click(dashboardActionPoint.x, dashboardActionPoint.y);
+  await page.waitForFunction(() =>
+    document.getElementById("cg-companion-root")?.shadowRoot?.querySelector(".status")?.textContent?.includes("Blocked: this target is inside a form or appears related to financial, trading, order, or payment activity.")
+  , { timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.dashboardActionCount || 0), 0);
+  await page.evaluate(() => document.getElementById("generic-financial-dashboard")?.remove());
+  console.log("PASS: generic dashboard actions are blocked by visible financial page context.");
+
   await page.evaluate(() => {
     const root = document.getElementById("cg-companion-root");
     const shadow = root?.shadowRoot;
