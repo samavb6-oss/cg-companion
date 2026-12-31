@@ -42,18 +42,28 @@ A temporary add-on is removed when the browser closes. Load it again after resta
 
 ## 4. First safe test
 
-Use an ordinary public webpage with no account, private messages, payment details or other sensitive information.
+The repository includes a local, harmless test page at [manual-test/fixture.html](manual-test/fixture.html). It contains ordinary article text, dummy fields with sentinel values, a harmless counter button, a plain text input, a textarea, a safe example.com link and enough content for full-page screenshot checks. It has no external dependencies, no form submission and no network calls.
 
-1. Open the page, then open CG Companion from the browser toolbar.
-2. Try **Read page** and confirm the page title/text appears in the popup.
-3. Try **Add floating panel**, confirm it appears on the page, then use the same action to remove it.
-4. Try **Capture visible tab**. Review the preview, then choose the copy button only if you want the image on your system clipboard. Paste it manually into a text editor to verify the handoff.
-5. Try **Full page capture** on a long, ordinary page. Check that the original page scroll position is restored.
-6. Try selected-region capture and verify the preview before copying.
-7. Test microphone recording only if you want to: choose Start mic, review the browser's permission prompt, record a short non-sensitive sample, stop, preview and save it. No recording is automatically uploaded.
-8. Test local dictation only if the browser exposes on-device speech recognition and has the selected language pack available. If it is unavailable, there is no remote transcription fallback.
+To serve it on the local computer only, open a terminal at the repository root and run:
 
-Stop if a permission prompt or behaviour differs from what you expect. You can remove the extension using the browser steps above.
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory manual-test
+```
+
+Open `http://127.0.0.1:8000/fixture.html` in the browser you are testing. The server is bound to loopback only and is not exposed to your local network. Keep the terminal open while testing; press Ctrl+C to stop the server.
+
+1. Open the fixture, then open CG Companion from the browser toolbar.
+2. Try **Read page** and confirm the page title and visible article text appear.
+3. Confirm the dummy input, textarea, password, email and editable-region values are not included in extracted page context.
+4. Try **Add floating panel**, confirm it appears on the page, then use the same action to remove it.
+5. Try **Capture visible tab**. Review the preview, then choose the copy button only if you want the image on your system clipboard. Paste it manually into a text editor to verify the handoff.
+6. Try **Full page capture**. Check that the original page scroll position is restored and the sticky header is not repeated across the stitched image.
+7. Try selected-region capture and verify the preview before copying.
+8. Test the harmless counter button and text input only through the extension's confirmed-action flow. The counter should change only after the confirmation gesture; no form is present or submitted.
+9. Test microphone recording only if you want to: choose Start mic, review the browser's permission prompt, record a short non-sensitive sample, stop, preview and save it. No recording is automatically uploaded.
+10. Test local dictation only if the browser exposes on-device speech recognition and has the selected language pack available. If it is unavailable, there is no remote transcription fallback.
+
+Stop if a permission prompt or behaviour differs from what you expect. You can remove the extension using the browser steps above. Use [MANUAL-TESTING.md](MANUAL-TESTING.md) to record results for each browser.
 
 ## 5. What this test build does not do
 
