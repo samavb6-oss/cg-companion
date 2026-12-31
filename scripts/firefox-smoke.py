@@ -77,9 +77,6 @@ def main() -> None:
 
     # Make the extension action visible on Gecko browser toolbar so Selenium can
     # click the real browser button in chrome context and grant activeTab.
-    manifest.setdefault("browser_action", {})["default_area"] = "navbar"
-    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-
     server = HTTPServer(("127.0.0.1", 0), FixtureHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -90,6 +87,9 @@ def main() -> None:
 
     driver = None
     try:
+        manifest.setdefault("browser_action", {})["default_area"] = "navbar"
+        MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
         browser_name = os.environ.get("CG_BROWSER_NAME", "Firefox")
         binary_path = os.environ.get("CG_BROWSER_BINARY")
         options = webdriver.FirefoxOptions()
@@ -590,11 +590,17 @@ def main() -> None:
 
         print(f"{browser_name} extension runtime smoke tests passed.")
     finally:
-        if driver is not None:
-            driver.quit()
-        server.shutdown()
-        server.server_close()
-        MANIFEST_PATH.write_bytes(original_manifest)
+        try:
+            if driver is not None:
+                driver.quit()
+        finally:
+            try:
+                server.shutdown()
+            finally:
+                try:
+                    server.server_close()
+                finally:
+                    MANIFEST_PATH.write_bytes(original_manifest)
 
 
 if __name__ == "__main__":
