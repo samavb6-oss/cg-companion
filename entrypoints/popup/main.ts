@@ -1128,6 +1128,15 @@ attachButton.addEventListener("click", async () => {
           const guardClick = (event: MouseEvent) => {
             if (event.target instanceof Node && host.contains(event.target)) return;
             if (isSelectedTarget(event.target)) {
+              // Revalidate at the final activation boundary too. Page content can
+              // change after pointerdown (including between pointerdown and click).
+              if (selectedElement && isRestrictedActionTarget(selectedElement)) {
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                cancelTargetAction("This target became restricted because the page now appears related to financial, trading, order, or payment activity.");
+                return;
+              }
               if (armedMode === "type") {
                 event.preventDefault();
                 event.stopPropagation();
