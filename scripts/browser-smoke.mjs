@@ -107,6 +107,9 @@ async function waitForNewPage(
         const contextPages = await target.browserContext().pages().catch(() => []);
         const candidate = contextPages.find((item) => item.target() === target) || await target.page();
         if (candidate && !candidate.isClosed()) return candidate;
+        // If this browser exposes only the CDP target, return it so the caller
+        // can verify its exact URL and loaded document through a CDP session.
+        return target;
       }
       if (!existedBefore && (url === "about:blank" || url === "nullblank")) {
         const candidate = await target.page();
@@ -793,8 +796,21 @@ try {
     throw new Error(String(error) + " URL click diagnostics (query/fragment omitted): " + JSON.stringify(diagnostics));
   }
   assert.equal(openedTab.url(), fixtureUrl);
-  await openedTab.waitForSelector("#public-copy", { timeout: 15000 });
-  if (!openedTab.isClosed()) await openedTab.close();
+  if (typeof openedTab.waitForSelector === "function") {
+    await openedTab.waitForSelector("#public-copy", { timeout: 15000 });
+    if (!openedTab.isClosed()) await openedTab.close();
+  } else {
+    assert.equal(openedTab.type(), "page");
+    const session = await openedTab.createCDPSession();
+    await session.send("Runtime.enable");
+    const readiness = await session.send("Runtime.evaluate", {
+      expression: "document.readyState === 'complete' && Boolean(document.querySelector('#public-copy'))",
+      returnByValue: true,
+    });
+    assert.equal(readiness.result.value, true,
+      "The newly opened tab must finish loading the fixture document.");
+    await session.detach();
+  }
   await page.bringToFront();
   console.log("PASS: URL navigation rejects unsafe schemes, hides query/fragment in preview, and opens the exact HTTP(S) URL in a new tab only after a click.");
 
