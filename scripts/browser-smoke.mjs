@@ -102,7 +102,10 @@ async function waitForNewPage(
       let url = "";
       try { url = target.url(); } catch {}
       if (matchesUrl(url) && (!existedBefore || wasBlankBefore)) {
-        const candidate = await target.page();
+        // Some Chromium forks expose newly opened tabs through a non-default
+        // browser context; resolve the page from that target's own context.
+        const contextPages = await target.browserContext().pages().catch(() => []);
+        const candidate = contextPages.find((item) => item.target() === target) || await target.page();
         if (candidate && !candidate.isClosed()) return candidate;
       }
       if (!existedBefore && (url === "about:blank" || url === "nullblank")) {
