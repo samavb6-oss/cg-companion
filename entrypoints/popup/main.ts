@@ -857,21 +857,24 @@ attachButton.addEventListener("click", async () => {
           const safeCopy = source.cloneNode(true) as HTMLElement;
           // Read visibility from the live page: innerText on this detached clone
           // can otherwise fall back to textContent and include CSS-hidden text.
+          const isVisuallyHidden = (element: Element) => {
+            let current: Element | null = element;
+            while (current) {
+              const style = window.getComputedStyle(current);
+              if (style.display === "none" || style.contentVisibility === "hidden") return true;
+              current = current.parentElement;
+            }
+            const ownStyle = window.getComputedStyle(element);
+            return ownStyle.visibility === "hidden" || ownStyle.visibility === "collapse";
+          };
           const sourceElements = Array.from(source.querySelectorAll("*"));
           const copyElements = Array.from(safeCopy.querySelectorAll("*"));
           sourceElements.forEach((element, index) => {
             const copy = copyElements[index];
             if (!copy) return;
-            const style = window.getComputedStyle(element);
-            if (
-              style.display === "none" ||
-              style.visibility === "hidden" ||
-              style.visibility === "collapse" ||
-              style.contentVisibility === "hidden"
-            ) {
-              copy.remove();
-            }
+            if (isVisuallyHidden(element)) copy.remove();
           });
+          if (isVisuallyHidden(source)) safeCopy.replaceChildren();
           safeCopy.querySelectorAll("input, textarea, select, button, [role='button'], form, [contenteditable]:not([contenteditable='false']), [role='textbox'], [inert], [aria-hidden='true'], [hidden], script, style, noscript, iframe, object, embed").forEach((node) => node.remove());
           const text = (safeCopy.innerText || safeCopy.textContent || "").replace(/\s+/g, " ").trim().slice(0, 12000);
           const safeUrl = location.origin + location.pathname;
