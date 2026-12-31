@@ -776,11 +776,10 @@ attachButton.addEventListener("click", async () => {
         };
 
         urlEntry.addEventListener("input", hideUrlPreview);
-        // Route the confirmed navigation through the extension background so
-        // Chromium consistently creates the destination tab from the user's
-        // explicit click, including when this panel lives in a shadow root.
-        openUrlLink.addEventListener("click", async (event) => {
-          event.preventDefault();
+        // Keep the user's confirmed click as a normal browser link navigation.
+        // The isolated-world injected function does not need extension messaging;
+        // the browser itself opens target=_blank links from this shadow-root UI.
+        openUrlLink.addEventListener("click", (event) => {
           try {
             const url = new URL(openUrlLink.href);
             if (
@@ -789,22 +788,10 @@ attachButton.addEventListener("click", async () => {
             ) {
               throw new Error("Only safe HTTP(S) URLs can be opened.");
             }
-            // This callback runs in the injected isolated world, not in the
-            // bundled popup module. Resolve the browser API exposed by the
-            // host browser instead of relying on the popup's imported wrapper.
-            const extensionApi = globalThis as typeof globalThis & {
-              browser?: { runtime?: { sendMessage: (message: unknown) => Promise<{ ok?: boolean }> } };
-              chrome?: { runtime?: { sendMessage: (message: unknown) => Promise<{ ok?: boolean }> } };
-            };
-            const runtime = extensionApi.browser?.runtime ?? extensionApi.chrome?.runtime;
-            if (!runtime) throw new Error("The extension messaging API is unavailable on this page.");
-            const result = await runtime.sendMessage({
-              type: "CG_OPEN_CONFIRMED_URL",
-              url: url.href,
-            });
-            if (!result?.ok) throw new Error("The browser could not open that tab.");
-            status.textContent = "Confirmed URL opened in a new tab.";
+            openUrlLink.href = url.href;
+            status.textContent = "Opening the confirmed URL in a new tab…";
           } catch (error) {
+            event.preventDefault();
             status.textContent = error instanceof Error
               ? error.message
               : "Could not open the confirmed URL.";
