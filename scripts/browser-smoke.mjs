@@ -728,6 +728,17 @@ try {
       outputRect: rect(host?.shadowRoot?.querySelector("#cg-page-output")),
       actionPreviewRect: rect(host?.shadowRoot?.querySelector("#cg-action-preview")),
       statusRect: rect(host?.shadowRoot?.querySelector(".status")),
+      layout: (() => {
+        const root = host.shadowRoot;
+        const ids = ["cg-open-url","cg-url-preview","cg-page-output","cg-action-preview","cg-companion-body"];
+        return ids.map((id) => {
+          const element = root.getElementById(id);
+          if (!element) return {id,missing:true};
+          const style = getComputedStyle(element);
+          return {id,tag:element.tagName,display:style.display,position:style.position,zIndex:style.zIndex,margin:style.margin,transform:style.transform,offsetTop:element.offsetTop,offsetHeight:element.offsetHeight,scrollHeight:element.scrollHeight,parent:element.parentElement?.className || element.parentElement?.id || element.parentElement?.tagName};
+        });
+      })(),
+      navState: (() => { const details = host.shadowRoot.querySelector("details.tool-group:nth-of-type(2)"); return {detailsOpen:details?.open ?? null, navigationOpen:host.shadowRoot.querySelectorAll("details[open]").length}; })(),
       shadowStack: host?.shadowRoot?.elementsFromPoint(point.x, point.y).slice(0,6).map((element) => ({tag:element.tagName,id:element.id,className:typeof element.className==="string"?element.className:"",pointerEvents:getComputedStyle(element).pointerEvents})),
       viewport: {width:innerWidth,height:innerHeight},
     };
