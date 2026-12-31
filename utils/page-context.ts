@@ -17,6 +17,25 @@ export function collectPageContext() {
   const safeCopy = source.cloneNode(true) as HTMLElement;
   safeCopy.querySelectorAll(excludedContentSelector).forEach((node) => node.remove());
 
+  // innerText on a detached clone can fall back to textContent and include
+  // content hidden by page CSS. Pair source and clone descendants before
+  // removing anything, then exclude elements hidden in the live document.
+  const sourceElements = Array.from(source.querySelectorAll("*"));
+  const copyElements = Array.from(safeCopy.querySelectorAll("*"));
+  sourceElements.forEach((element, index) => {
+    const copy = copyElements[index];
+    if (!copy) return;
+    const style = window.getComputedStyle(element);
+    if (
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      style.visibility === "collapse" ||
+      style.contentVisibility === "hidden"
+    ) {
+      copy.remove();
+    }
+  });
+
   const text = (safeCopy.innerText || safeCopy.textContent || "")
     .replace(/\s+/g, " ")
     .trim()
