@@ -358,6 +358,14 @@ def main() -> None:
             raise AssertionError(f"{browser_name} text-entry status was missing: {typing_status}")
         print(f"PASS: {browser_name} replaces the selected text field only after arming and a second click; form not submitted.")
 
+        navigation_groups = panel_shadow.find_elements(By.CSS_SELECTOR, "details.tool-group")
+        navigation_group = next(
+            (group for group in navigation_groups if group.find_elements(By.ID, "cg-url-entry")),
+            None,
+        )
+        if navigation_group is None:
+            raise AssertionError(f"{browser_name} Navigation accordion was not found.")
+        navigation_group.find_element(By.TAG_NAME, "summary").click()
         url_entry = panel_shadow.find_element(By.ID, "cg-url-entry")
         url_entry.send_keys("javascript:alert(1)")
         panel_shadow.find_element(By.ID, "cg-preview-url").click()
