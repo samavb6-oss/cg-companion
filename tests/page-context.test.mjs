@@ -94,6 +94,7 @@ test("excludes content hidden by live CSS styles", () => {
           CONTENT_VISIBILITY_HIDDEN_SENTINEL
           <canvas aria-label="Content hidden canvas label"></canvas>
         </div>
+        <figure><figcaption>Visible caption text <span class="css-display-none">CSS_HIDDEN_CAPTION_SENTINEL</span></figcaption></figure>
       </main>
     </body></html>
   `);
@@ -128,6 +129,7 @@ test("excludes content hidden by live CSS styles", () => {
       "CSS hidden SVG label",
       "Visibility hidden image label",
       "Content hidden canvas label",
+      "CSS_HIDDEN_CAPTION_SENTINEL",
     ]) {
       assert.equal(result.text.includes(sentinel), false, `Unexpectedly included CSS-hidden text: ${sentinel}`);
     }
