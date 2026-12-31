@@ -776,7 +776,31 @@ attachButton.addEventListener("click", async () => {
         };
 
         urlEntry.addEventListener("input", hideUrlPreview);
-        // Native anchor navigation preserves the user's trusted click gesture.
+        // Route the confirmed navigation through the extension background so
+        // Chromium consistently creates the destination tab from the user's
+        // explicit click, including when this panel lives in a shadow root.
+        openUrlLink.addEventListener("click", async (event) => {
+          event.preventDefault();
+          try {
+            const url = new URL(openUrlLink.href);
+            if (
+              (url.protocol !== "http:" && url.protocol !== "https:") ||
+              url.username || url.password
+            ) {
+              throw new Error("Only safe HTTP(S) URLs can be opened.");
+            }
+            const result = await browser.runtime.sendMessage({
+              type: "CG_OPEN_CONFIRMED_URL",
+              url: url.href,
+            });
+            if (!result?.ok) throw new Error("The browser could not open that tab.");
+            status.textContent = "Confirmed URL opened in a new tab.";
+          } catch (error) {
+            status.textContent = error instanceof Error
+              ? error.message
+              : "Could not open the confirmed URL.";
+          }
+        });
         previewUrlButton.addEventListener("click", () => {
           try {
             const url = new URL(urlEntry.value.trim());
