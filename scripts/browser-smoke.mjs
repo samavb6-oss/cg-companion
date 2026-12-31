@@ -656,8 +656,8 @@ try {
     if (!link) throw new Error("Confirmed URL link disappeared before the real click.");
     const rect = link.getBoundingClientRect();
     const panelRect = host.shadowRoot.querySelector(".panel").getBoundingClientRect();
-    console.log("URL scroll probe: " + JSON.stringify(window.__cgScrollProbe));
     return {
+      scrollProbe: window.__cgScrollProbe,
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
       visible: rect.width > 0 && rect.height > 0 &&
@@ -667,6 +667,7 @@ try {
         rect.right <= window.innerWidth && rect.bottom <= window.innerHeight,
     };
   });
+  console.log("URL scroll probe: " + JSON.stringify(finalOpenUrlPoint.scrollProbe));
   assert.equal(finalOpenUrlPoint.visible, true,
     "The confirmed URL link must be fully visible inside the panel after scrolling and focus restoration.");
   await page.evaluate((point) => { window.__cgOpenUrlPoint = point; }, finalOpenUrlPoint);
