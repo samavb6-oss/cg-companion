@@ -15,7 +15,6 @@ export function collectPageContext() {
     "input, textarea, select, button, [role='button'], form, [contenteditable]:not([contenteditable='false']), [role='textbox'], [inert], [aria-hidden='true'], [hidden], script, style, noscript, iframe, object, embed";
 
   const safeCopy = source.cloneNode(true) as HTMLElement;
-  safeCopy.querySelectorAll(excludedContentSelector).forEach((node) => node.remove());
 
   // innerText on a detached clone can fall back to textContent and include
   // content hidden by page CSS. Pair source and clone descendants before
@@ -35,6 +34,7 @@ export function collectPageContext() {
       copy.remove();
     }
   });
+  safeCopy.querySelectorAll(excludedContentSelector).forEach((node) => node.remove());
 
   const text = (safeCopy.innerText || safeCopy.textContent || "")
     .replace(/\s+/g, " ")
