@@ -81,11 +81,19 @@ test("excludes content hidden by live CSS styles", () => {
       <main>
         <input value="private input before hidden nodes">
         <p>Visible text remains available.</p>
-        <div class="css-display-none">DISPLAY_NONE_SENTINEL</div>
+        <div class="css-display-none">
+          DISPLAY_NONE_SENTINEL
+          <img alt="CSS hidden image label">
+          <svg aria-label="CSS hidden SVG label"></svg>
+        </div>
         <section class="css-visibility-hidden">
           <p>VISIBILITY_HIDDEN_SENTINEL</p>
+          <img alt="Visibility hidden image label">
         </section>
-        <div class="css-content-hidden">CONTENT_VISIBILITY_HIDDEN_SENTINEL</div>
+        <div class="css-content-hidden">
+          CONTENT_VISIBILITY_HIDDEN_SENTINEL
+          <canvas aria-label="Content hidden canvas label"></canvas>
+        </div>
       </main>
     </body></html>
   `);
@@ -116,6 +124,10 @@ test("excludes content hidden by live CSS styles", () => {
       "DISPLAY_NONE_SENTINEL",
       "VISIBILITY_HIDDEN_SENTINEL",
       "CONTENT_VISIBILITY_HIDDEN_SENTINEL",
+      "CSS hidden image label",
+      "CSS hidden SVG label",
+      "Visibility hidden image label",
+      "Content hidden canvas label",
     ]) {
       assert.equal(result.text.includes(sentinel), false, `Unexpectedly included CSS-hidden text: ${sentinel}`);
     }
