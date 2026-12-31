@@ -54,8 +54,15 @@ export function collectPageContext() {
     visualLabels.push(label);
   };
   const readSafeText = (element: Element) => {
-    if (element.matches(excludedContentSelector)) return "";
+    if (element.matches(excludedContentSelector) || isVisuallyHidden(element)) return "";
     const copy = element.cloneNode(true) as HTMLElement;
+    const sourceChildren = Array.from(element.querySelectorAll("*"));
+    const copyChildren = Array.from(copy.querySelectorAll("*"));
+    sourceChildren.forEach((child, index) => {
+      const copyChild = copyChildren[index];
+      if (!copyChild) return;
+      if (isVisuallyHidden(child)) copyChild.remove();
+    });
     copy.querySelectorAll(excludedContentSelector).forEach((node) => node.remove());
     return copy.textContent || "";
   };
