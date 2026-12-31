@@ -665,11 +665,16 @@ try {
         rect.right <= panelRect.right && rect.bottom <= panelRect.bottom &&
         rect.left >= 0 && rect.top >= 0 &&
         rect.right <= window.innerWidth && rect.bottom <= window.innerHeight,
+      bodyScrollTop: host.shadowRoot.querySelector(".body").scrollTop,
+      bodyClientHeight: host.shadowRoot.querySelector(".body").clientHeight,
+      bodyScrollHeight: host.shadowRoot.querySelector(".body").scrollHeight,
+      bodyRect: (() => { const r = host.shadowRoot.querySelector(".body").getBoundingClientRect(); return {top:r.top,bottom:r.bottom}; })(),
+      panelRect: {top:panelRect.top,bottom:panelRect.bottom},
+      linkRect: {top:rect.top,bottom:rect.bottom},
     };
   });
-  console.log("URL scroll probe: " + JSON.stringify(finalOpenUrlPoint.scrollProbe));
   assert.equal(finalOpenUrlPoint.visible, true,
-    "The confirmed URL link must be fully visible inside the panel after scrolling and focus restoration.");
+    "The confirmed URL link must be fully visible inside the panel after scrolling and focus restoration. Geometry: " + JSON.stringify(finalOpenUrlPoint));
   await page.evaluate((point) => { window.__cgOpenUrlPoint = point; }, finalOpenUrlPoint);
   await page.evaluate((point) => {
     const link = document.getElementById("cg-companion-root")?.shadowRoot?.querySelector("#cg-open-url");
