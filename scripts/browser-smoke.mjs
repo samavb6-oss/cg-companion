@@ -546,8 +546,12 @@ try {
 
   await page.evaluate(() => {
     const root = document.getElementById("cg-companion-root");
-    const entry = root?.shadowRoot?.querySelector("#cg-url-entry");
-    if (!entry) throw new Error("URL entry control was not found.");
+    const shadow = root?.shadowRoot;
+    const entry = shadow?.querySelector("#cg-url-entry");
+    const navigation = Array.from(shadow?.querySelectorAll("details.tool-group") || []).find((details) => details.querySelector(".navigation-actions"));
+    if (!entry || !navigation) throw new Error("URL entry control or Navigation section was not found.");
+    // Expand the real user-facing section before interacting with its controls.
+    navigation.open = true;
     entry.value = "javascript:alert(1)";
     entry.dispatchEvent(new Event("input", { bubbles: true }));
     root?.shadowRoot?.querySelector("#cg-preview-url")?.click();
