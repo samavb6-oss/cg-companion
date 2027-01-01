@@ -2,7 +2,7 @@
   "name": "cg-companion",
   "version": "0.1.0",
   "private": true,
-  "description": "A free, open-source AI browser companion for Chromium, Firefox and Waterfox.",
+  "description": "A free AI browser companion for Chromium, Firefox and Waterfox.",
   "type": "module",
   "scripts": {
     "dev": "wxt",
